@@ -45,3 +45,29 @@ jobs:
 
       - name: Test
         run: ctest --test-dir build -C Release --output-on-failure --no-tests=error
+
+  quality:
+    name: C++ formatting and static analysis
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Check for LLVM 18 tools
+        run: |
+          if ! command -v clang-format-18 || ! command -v clang-tidy-18; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends clang-format-18 clang-tidy-18
+          fi
+
+      - name: Check formatting
+        run: git ls-files -z -- '*.h' '*.cpp' | xargs -0 clang-format-18 --dry-run --Werror
+
+      - name: Generate the compilation database
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+
+      - name: Analyze sources and tests
+        run: git ls-files -z -- '*.cpp' | xargs -0 clang-tidy-18 -p build

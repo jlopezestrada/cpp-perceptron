@@ -93,4 +93,8 @@ On Windows, use `cmd /c "build\Release\cpp-perceptron.exe --svg > docs\xor.svg"`
 - [Logic gates](src/LogicGates.cpp) shows how the models connect. [Circuit tests](tests/CircuitTests.cpp) check the results.
 - [Technical details](docs/perceptron-technical-details.md) explains the math and [historical background](docs/perceptron-history.md) gives context.
 
+## Contributing
+
+Run the tests and the [formatting and static analysis checks](CONTRIBUTING.md) before submitting code.
+
 [MIT license](LICENSE)

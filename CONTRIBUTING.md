@@ -1,0 +1,30 @@
+# Contributing to C++ Perceptron
+
+Keep the examples readable one gate at a time. Put the learning rule in `src/Perceptron.cpp`, circuits in `src/LogicGates.cpp`, output in `src/Demo.cpp` and argument handling in `src/main.cpp`. Use independent expected answers in the tests.
+
+## Build and test
+
+From the repository root, use a Makefiles or Ninja build for the compilation database. On Windows the Visual Studio generator can still run the tests, but use Ninja for clang-tidy.
+
+```sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+cmake --build build --config Release --parallel
+ctest --test-dir build -C Release --output-on-failure --no-tests=error
+```
+
+See the [README](README.md#reproduce-the-figure) to regenerate the SVG when you intentionally change the plots.
+
+## Check the C++ files
+
+CI uses LLVM 18. On Ubuntu 24.04 the package names are `clang-format-18` and `clang-tidy-18`. If your executable names have no version suffix, use `clang-format` and `clang-tidy` after confirming the major version with `--version`.
+
+Run the same checks as CI from the root using a shell with Git and xargs.
+
+```sh
+git ls-files -z -- '*.h' '*.cpp' | xargs -0 clang-format-18 --dry-run --Werror
+git ls-files -z -- '*.cpp' | xargs -0 clang-tidy-18 -p build
+```
+
+[.clang-format](.clang-format) uses four spaces, a 110-column limit and attached braces. To apply the style to one file, run `clang-format-18 -i src/Perceptron.cpp` and inspect the diff. Keep repository-wide formatting changes separate from changes to the learning algorithm.
+
+[.clang-tidy](.clang-tidy) selects checks for invalid memory use, incorrect arithmetic, use after move, avoidable copies and a few readability issues. Warnings from the enabled checks fail CI. Reconfigure CMake after adding sources so `build/compile_commands.json` includes them. Investigate diagnostics before suppressing them and explain any necessary exception at the point of use.
