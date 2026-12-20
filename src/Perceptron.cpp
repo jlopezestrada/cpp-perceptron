@@ -51,8 +51,8 @@ Perceptron::Perceptron(std::size_t n_features, double learningRate)
 }
 
 TrainingResult Perceptron::train(const std::vector<std::vector<double>>& inputs,
-                                 const std::vector<double>& labels, int epochs,
-                                 TrainingMode mode, const StepObserver& observer) {
+                                 const std::vector<double>& labels, int epochs, TrainingMode mode,
+                                 const StepObserver& observer) {
     if (inputs.empty()) {
         throw std::invalid_argument("inputs cannot be empty");
     }
@@ -115,8 +115,8 @@ TrainingResult Perceptron::train(const std::vector<std::vector<double>>& inputs,
                 bias = newBias;
             }
             if (observer) {
-                observer({static_cast<std::size_t>(epoch) + 1, i + 1, input, labels[i], score, prediction, error,
-                          std::move(before), oldBias, weights, bias});
+                observer({static_cast<std::size_t>(epoch) + 1, i + 1, input, labels[i], score, prediction,
+                          error, std::move(before), oldBias, weights, bias});
             }
         }
         result.mistakesPerEpoch.push_back(mistakes);

@@ -9,8 +9,8 @@
 
 namespace {
 void validateOptions(const DecisionBoundaryOptions& options) {
-    if (!std::isfinite(options.xMin) || !std::isfinite(options.xMax) ||
-        !std::isfinite(options.yMin) || !std::isfinite(options.yMax)) {
+    if (!std::isfinite(options.xMin) || !std::isfinite(options.xMax) || !std::isfinite(options.yMin) ||
+        !std::isfinite(options.yMax)) {
         throw std::invalid_argument("decision boundary bounds must be finite");
     }
 
@@ -25,7 +25,8 @@ void validateOptions(const DecisionBoundaryOptions& options) {
 
 void validateSamples(const std::vector<std::vector<double>>& samples, const std::vector<double>& labels) {
     if (samples.size() != labels.size()) {
-        throw std::invalid_argument("decision boundary samples and labels must contain the same number of entries");
+        throw std::invalid_argument(
+            "decision boundary samples and labels must contain the same number of entries");
     }
 
     for (std::size_t i = 0; i < samples.size(); i++) {
@@ -49,9 +50,7 @@ std::size_t nearestCell(double value, double minimum, double step, std::size_t c
 }
 } // namespace
 
-DecisionBoundaryVisualizer::DecisionBoundaryVisualizer(DecisionBoundaryOptions options)
-    : options(options) {
-}
+DecisionBoundaryVisualizer::DecisionBoundaryVisualizer(DecisionBoundaryOptions options) : options(options) {}
 
 void DecisionBoundaryVisualizer::validate(const DecisionPlot& plot) const {
     validateOptions(options);
@@ -69,8 +68,7 @@ void DecisionBoundaryVisualizer::validate(const DecisionPlot& plot) const {
 
 void DecisionBoundaryVisualizer::render(const Perceptron& model,
                                         const std::vector<std::vector<double>>& samples,
-                                        const std::vector<double>& labels,
-                                        std::ostream& output) const {
+                                        const std::vector<double>& labels, std::ostream& output) const {
     validate({model, samples, labels});
     const auto& weights = model.getWeights();
     const bool constant = weights[0] == 0.0 && weights[1] == 0.0;

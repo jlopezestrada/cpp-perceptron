@@ -37,9 +37,9 @@ public:
     explicit Perceptron(std::size_t n_features, double learningRate);
     // A non-finite score or proposed update throws std::overflow_error.
     // Earlier completed updates survive, but the failing example changes no parameters.
-    TrainingResult train(const std::vector<std::vector<double>>& inputs,
-                         const std::vector<double>& labels, int epochs,
-                         TrainingMode mode = TrainingMode::Standard, const StepObserver& observer = {});
+    TrainingResult train(const std::vector<std::vector<double>>& inputs, const std::vector<double>& labels,
+                         int epochs, TrainingMode mode = TrainingMode::Standard,
+                         const StepObserver& observer = {});
     double decisionFunction(const std::vector<double>& input) const;
     double predict(const std::vector<double>& input) const;
     const std::vector<double>& getWeights() const;

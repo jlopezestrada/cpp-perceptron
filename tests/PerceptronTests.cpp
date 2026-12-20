@@ -1,5 +1,5 @@
-#include "Perceptron.h"
 #include "DecisionBoundaryVisualizer.h"
+#include "Perceptron.h"
 
 #include <exception>
 #include <iostream>
@@ -42,8 +42,7 @@ bool rowsContain(const std::vector<std::string>& rows, char marker) {
     return false;
 }
 
-template <typename Function>
-void expectInvalidArgument(Function function, const std::string& message) {
+template <typename Function> void expectInvalidArgument(Function function, const std::string& message) {
     try {
         function();
     } catch (const std::invalid_argument&) {
@@ -77,17 +76,14 @@ struct Point {
 };
 
 double crossProduct(const Point& origin, const Point& first, const Point& second) {
-    return (first.x - origin.x) * (second.y - origin.y) -
-           (first.y - origin.y) * (second.x - origin.x);
+    return (first.x - origin.x) * (second.y - origin.y) - (first.y - origin.y) * (second.x - origin.x);
 }
 
 bool hasOppositeOrientationOrTouches(double first, double second) {
     return (first <= 0.0 && second >= 0.0) || (first >= 0.0 && second <= 0.0);
 }
 
-bool lineSegmentsIntersect(const Point& firstStart,
-                           const Point& firstEnd,
-                           const Point& secondStart,
+bool lineSegmentsIntersect(const Point& firstStart, const Point& firstEnd, const Point& secondStart,
                            const Point& secondEnd) {
     const double firstSide = crossProduct(firstStart, firstEnd, secondStart);
     const double secondSide = crossProduct(firstStart, firstEnd, secondEnd);
@@ -140,8 +136,7 @@ void rejectsInvalidPredictionInput() {
     expectInvalidArgument([&] { perceptron.predict({1, 0, 1}); }, "reject long prediction input");
 }
 
-template <typename Function>
-void expectOverflow(Function function, const std::string& message) {
+template <typename Function> void expectOverflow(Function function, const std::string& message) {
     try {
         function();
     } catch (const std::overflow_error&) {
@@ -151,14 +146,16 @@ void expectOverflow(Function function, const std::string& message) {
 }
 
 void rejectsNonFiniteOperandsBeforeTraining() {
-    for (const double value : {std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::infinity(),
-                               -std::numeric_limits<double>::infinity()}) {
+    for (const double value :
+         {std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::infinity(),
+          -std::numeric_limits<double>::infinity()}) {
         expectInvalidArgument([&] { Perceptron model(1, value); }, "non-finite learning rate");
         Perceptron model(1, 1);
         expectInvalidArgument([&] { model.train({{1}, {value}}, {1, 1}, 1); }, "non-finite input");
         expectInvalidArgument([&] { model.train({{1}, {1}}, {1, value}, 1); }, "non-finite target");
         expectInvalidArgument([&] { model.predict({value}); }, "non-finite prediction input");
-        expect(model.getWeights()[0] == 0 && model.getBias() == 0, "data validation must precede every update");
+        expect(model.getWeights()[0] == 0 && model.getBias() == 0,
+               "data validation must precede every update");
     }
 }
 
@@ -184,7 +181,8 @@ void rejectsNonFiniteResultsAtomically() {
 
     Perceptron training(1, 1);
     expectOverflow([&] { training.train({{2}, {largest}}, {1, 1}, 1); }, "score overflow in training");
-    expect(training.getWeights()[0] == 2 && training.getBias() == 1, "preserve preceding example on score error");
+    expect(training.getWeights()[0] == 2 && training.getBias() == 1,
+           "preserve preceding example on score error");
     Perceptron pocket(1, 1);
     expectOverflow([&] { pocket.train({{2}, {largest}}, {1, 1}, 1, TrainingMode::Pocket); },
                    "overflow evaluating a Pocket candidate");
@@ -215,17 +213,20 @@ void reportsConvergenceAndTracesUpdates() {
     const auto result = traced.train(inputs, labels, 25, TrainingMode::Standard, observe);
     expect(result.converged() && result.epochsRun() == 6 && result.updates() == 10, "AND convergence");
     expect(result.mistakesPerEpoch == std::vector<std::size_t>{1, 3, 3, 2, 1, 0}, "AND mistakes per pass");
-    expect(result.mistakesPerEpoch == baseline.mistakesPerEpoch && traced.getWeights() == plain.getWeights() &&
-           traced.getBias() == plain.getBias(), "tracing must preserve training");
+    expect(result.mistakesPerEpoch == baseline.mistakesPerEpoch &&
+               traced.getWeights() == plain.getWeights() && traced.getBias() == plain.getBias(),
+           "tracing must preserve training");
     expect(steps.size() == result.epochsRun() * inputs.size(), "trace must stop on convergence");
     const auto& positive = steps.at(3);
-    expect(positive.epoch == 1 && positive.sample == 4 && positive.input == inputs[3] && positive.error == 1 &&
-           positive.score == 0 && positive.prediction == 0 && positive.target == 1 &&
-           positive.weightsAfter == std::vector<double>{0.001, 0.001} && positive.biasAfter == 0.001,
+    expect(positive.epoch == 1 && positive.sample == 4 && positive.input == inputs[3] &&
+               positive.error == 1 && positive.score == 0 && positive.prediction == 0 &&
+               positive.target == 1 && positive.weightsAfter == std::vector<double>{0.001, 0.001} &&
+               positive.biasAfter == 0.001,
            "trace of the first positive update");
     const auto& negative = steps.at(4);
     expect(negative.error == -1 && negative.biasBefore == 0.001 && negative.biasAfter == 0 &&
-           negative.weightsBefore == negative.weightsAfter, "trace of a bias-only negative update");
+               negative.weightsBefore == negative.weightsAfter,
+           "trace of a bias-only negative update");
     const auto& last = steps.back();
     expect(last.error == 0 && last.biasBefore == last.biasAfter && last.weightsBefore == last.weightsAfter,
            "correct predictions change nothing");
@@ -243,7 +244,8 @@ void pocketKeepsEarliestBestState() {
     const auto& inputs = binaryLogicInputs();
     Perceptron tied(2, 0.001);
     tied.train(inputs, {0, 1, 1, 0}, 25, TrainingMode::Pocket);
-    expect(tied.getWeights() == std::vector<double>{0, 0} && tied.getBias() == 0, "keep initial state on a tie");
+    expect(tied.getWeights() == std::vector<double>{0, 0} && tied.getBias() == 0,
+           "keep initial state on a tie");
 
     const std::vector<std::vector<double>> ordered{{0, 0}, {1, 1}, {0, 1}, {1, 0}};
     const std::vector<double> targets{0, 0, 1, 1};
@@ -295,8 +297,10 @@ void rendersDecisionBoundaryPlot() {
     expect(rowsContain(plotRows, '#'), "plot rows should include boundary markers");
     expect(rowsContain(plotRows, '0'), "plot rows should include class 0 sample markers");
     expect(rowsContain(plotRows, '1'), "plot rows should include class 1 sample markers");
-    expect(plot.find("Legend: . class 0, + class 1, # boundary, 0/1 correct targets, ! error, * shared cell") != std::string::npos,
-           "plot should include legend");
+    expect(
+        plot.find("Legend: . class 0, + class 1, # boundary, 0/1 correct targets, ! error, * shared cell") !=
+            std::string::npos,
+        "plot should include legend");
 }
 
 void placesSamplesOnNearestGridCell() {
@@ -357,31 +361,39 @@ void rejectsInvalidVisualizationOptions() {
     DecisionBoundaryOptions reversedBounds;
     reversedBounds.xMin = 1.0;
     reversedBounds.xMax = 0.0;
-    expectInvalidArgument([&] {
-        DecisionBoundaryVisualizer visualizer(reversedBounds);
-        visualizer.render(perceptron, {{0, 0}}, {0}, output);
-    }, "reject reversed x bounds");
+    expectInvalidArgument(
+        [&] {
+            DecisionBoundaryVisualizer visualizer(reversedBounds);
+            visualizer.render(perceptron, {{0, 0}}, {0}, output);
+        },
+        "reject reversed x bounds");
 
     DecisionBoundaryOptions nonFiniteBounds;
     nonFiniteBounds.yMax = std::numeric_limits<double>::infinity();
-    expectInvalidArgument([&] {
-        DecisionBoundaryVisualizer visualizer(nonFiniteBounds);
-        visualizer.render(perceptron, {{0, 0}}, {0}, output);
-    }, "reject non-finite bounds");
+    expectInvalidArgument(
+        [&] {
+            DecisionBoundaryVisualizer visualizer(nonFiniteBounds);
+            visualizer.render(perceptron, {{0, 0}}, {0}, output);
+        },
+        "reject non-finite bounds");
 
     DecisionBoundaryOptions narrowGrid;
     narrowGrid.width = 1;
-    expectInvalidArgument([&] {
-        DecisionBoundaryVisualizer visualizer(narrowGrid);
-        visualizer.render(perceptron, {{0, 0}}, {0}, output);
-    }, "reject grid width less than 2");
+    expectInvalidArgument(
+        [&] {
+            DecisionBoundaryVisualizer visualizer(narrowGrid);
+            visualizer.render(perceptron, {{0, 0}}, {0}, output);
+        },
+        "reject grid width less than 2");
 
     DecisionBoundaryOptions shortGrid;
     shortGrid.height = 1;
-    expectInvalidArgument([&] {
-        DecisionBoundaryVisualizer visualizer(shortGrid);
-        visualizer.render(perceptron, {{0, 0}}, {0}, output);
-    }, "reject grid height less than 2");
+    expectInvalidArgument(
+        [&] {
+            DecisionBoundaryVisualizer visualizer(shortGrid);
+            visualizer.render(perceptron, {{0, 0}}, {0}, output);
+        },
+        "reject grid height less than 2");
 }
 
 void rejectsInvalidVisualizationSamples() {
@@ -399,9 +411,9 @@ void rejectsInvalidVisualizationSamples() {
                           "reject one-dimensional visualization sample");
     expectInvalidArgument([&] { visualizer.render(perceptron, {{0, 0, 0}}, {0}, output); },
                           "reject three-dimensional visualization sample");
-    expectInvalidArgument([&] {
-        visualizer.render(perceptron, {{std::numeric_limits<double>::quiet_NaN(), 0}}, {0}, output);
-    }, "reject non-finite visualization sample");
+    expectInvalidArgument(
+        [&] { visualizer.render(perceptron, {{std::numeric_limits<double>::quiet_NaN(), 0}}, {0}, output); },
+        "reject non-finite visualization sample");
     expectInvalidArgument([&] { visualizer.render(perceptron, {{0, 0}}, {2}, output); },
                           "reject non-binary visualization label");
 }
@@ -462,15 +474,18 @@ void rendersDeterministicSvg() {
            "expected a repeatable SVG document");
     expect(svg.find("translate(162.000 342.000)") != std::string::npos, "project input 00");
     expect(svg.find("<line class=\"boundary\" x1=\"378.000\" y1=\"396.000\" x2=\"378.000\" y2=\"72.000\"") !=
-               std::string::npos, "expected vertical separator at x=1");
+               std::string::npos,
+           "expected vertical separator at x=1");
     expect(svg.find("class=\"miss\"") != std::string::npos && svg.find("2/4 correct") != std::string::npos,
            "show errors and accuracy in SVG");
-    expectInvalidArgument([&] { plot.renderSvg({Perceptron(3, 1), inputs, targets}, first); }, "SVG input width");
-    expectInvalidArgument([&] { DecisionBoundaryVisualizer({1, 1, 0, 1, 5, 3}).renderSvg({model, inputs, targets}, first); },
-                          "SVG invalid bounds");
+    expectInvalidArgument([&] { plot.renderSvg({Perceptron(3, 1), inputs, targets}, first); },
+                          "SVG input width");
+    expectInvalidArgument(
+        [&] { DecisionBoundaryVisualizer({1, 1, 0, 1, 5, 3}).renderSvg({model, inputs, targets}, first); },
+        "SVG invalid bounds");
     expectInvalidArgument([&] { plot.renderSvg({model, inputs, {0, 1}}, first); }, "SVG label count");
 }
-}
+} // namespace
 
 int main() {
     try {

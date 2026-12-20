@@ -2,9 +2,9 @@
 
 #include <array>
 #include <cstddef>
-#include <string>
 #include <iostream>
 #include <stdexcept>
+#include <string>
 
 namespace {
 void check(bool condition, const char* message) {
@@ -31,17 +31,17 @@ void checkXor() {
         check(demo.fittedOutput.predict(expectedHidden[i]) == expectedXor[i], "Fitted output failed");
     }
     check(gates.orGate.model.getWeights() == orBefore.getWeights() &&
-              gates.orGate.model.getBias() == orBefore.getBias(), "OR changed while learning the output");
+              gates.orGate.model.getBias() == orBefore.getBias(),
+          "OR changed while learning the output");
     check(gates.nandGate.model.getWeights() == nandBefore.getWeights() &&
-              gates.nandGate.model.getBias() == nandBefore.getBias(), "NAND changed while learning the output");
+              gates.nandGate.model.getBias() == nandBefore.getBias(),
+          "NAND changed while learning the output");
 }
 
 void checkBooleanSurvey() {
     const logic::Gates gates;
-    const std::array<std::string, 16> tables{
-        "0000", "0001", "0010", "0011", "0100", "0101", "0110", "0111",
-        "1000", "1001", "1010", "1011", "1100", "1101", "1110", "1111"
-    };
+    const std::array<std::string, 16> tables{"0000", "0001", "0010", "0011", "0100", "0101", "0110", "0111",
+                                             "1000", "1001", "1010", "1011", "1100", "1101", "1110", "1111"};
     check(logic::booleanFunctionCount == tables.size(), "Wrong number of Boolean functions");
     std::size_t learned = 0;
     for (std::size_t i = 0; i < tables.size(); ++i) {
@@ -72,7 +72,8 @@ void checkAdders() {
     for (int a : {0, 1}) {
         for (int b : {0, 1}) {
             const auto half = gates.halfAdder(a, b);
-            check(half.sum == (a + b) % 2 && half.carry == (a + b) / 2, "Half adder bits");
+            const int expectedCarry = (a + b) / 2;
+            check(half.sum == (a + b) % 2 && half.carry == expectedCarry, "Half adder bits");
             check(a + b == half.sum + 2 * half.carry, "Half adder value");
             const auto swapped = gates.halfAdder(b, a);
             check(half.sum == swapped.sum && half.carry == swapped.carry, "Half adder symmetry");
@@ -81,7 +82,8 @@ void checkAdders() {
                 check(binary(full.sum) && binary(full.carryOut), "Non-binary full adder result");
                 check(a + b + carryIn == full.sum + 2 * full.carryOut, "Full adder value");
                 check(full.partialSum == half.sum && full.firstCarry == half.carry, "First adder stage");
-                check(full.secondCarry == ((a + b) % 2 + carryIn) / 2, "Second adder stage");
+                const int expectedSecondCarry = ((a + b) % 2 + carryIn) / 2;
+                check(full.secondCarry == expectedSecondCarry, "Second adder stage");
                 if (carryIn == 0) {
                     check(full.sum == half.sum && full.carryOut == half.carry, "No carry-in");
                 }
@@ -89,7 +91,8 @@ void checkAdders() {
         }
     }
     check(gates.halfAdder(1, 1).carry == 1 && gates.halfAdder(0, 0).carry == 0 &&
-          gates.halfAdder(1, 1).carry == 1, "Carry should not persist between calls");
+              gates.halfAdder(1, 1).carry == 1,
+          "Carry should not persist between calls");
 }
 } // namespace
 

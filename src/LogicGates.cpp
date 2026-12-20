@@ -4,8 +4,7 @@
 #include <utility>
 
 namespace logic {
-Gate::Gate(Row labels, const StepObserver& observer)
-    : targets(std::move(labels)) {
+Gate::Gate(Row labels, const StepObserver& observer) : targets(std::move(labels)) {
     training = model.train(inputs, targets, maxEpochs, TrainingMode::Standard, observer);
 }
 
@@ -52,9 +51,8 @@ PocketExperiment::PocketExperiment() {
 
 BooleanTrial runBooleanTrial(std::size_t mask, const Gates& gates) {
     constexpr std::array<const char*, booleanFunctionCount> names{
-        "False", "AND", "A AND NOT B", "A", "NOT A AND B", "B", "XOR", "OR",
-        "NOR", "XNOR", "NOT B", "B implies A", "NOT A", "A implies B", "NAND", "True"
-    };
+        "False", "AND",  "A AND NOT B", "A",           "NOT A AND B", "B",           "XOR",  "OR",
+        "NOR",   "XNOR", "NOT B",       "B implies A", "NOT A",       "A implies B", "NAND", "True"};
     BooleanTrial trial{names.at(mask), {}, {}, {}};
     // The most significant bit labels 00, then 01, 10 and 11.
     for (std::size_t i = 0; i < inputs.size(); ++i) {

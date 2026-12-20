@@ -13,14 +13,14 @@ struct Command {
 };
 
 constexpr Command commands[] = {
-    {"--graphs", "Plot the gates and compare both XOR feature spaces.", [](std::ostream& out) { demo::runDemo(out, true); }},
+    {"--graphs", "Plot the gates and compare both XOR feature spaces.",
+     [](std::ostream& out) { demo::runDemo(out, true); }},
     {"--svg", "Write the two XOR plots as one SVG to standard output.", demo::printSvg},
     {"--trace", "Inspect every update while learning AND.", demo::printTrace},
     {"--pocket", "Compare final and best weights on XOR.", demo::printPocket},
     {"--survey", "Test all 16 two-input Boolean functions.", demo::printSurvey},
     {"--half-adder", "Add A and B with XOR and AND.", demo::printHalfAdder},
-    {"--full-adder", "Include a carry-in using two half adders.", demo::printFullAdder}
-};
+    {"--full-adder", "Include a carry-in using two half adders.", demo::printFullAdder}};
 
 void usage(std::string_view executable, std::ostream& out) {
     out << "Usage: " << executable << " [option]\n\n";

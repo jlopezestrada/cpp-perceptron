@@ -28,8 +28,10 @@ Point project(Point p, const DecisionBoundaryOptions& bounds) {
 }
 
 void drawRegions(const DecisionPlot& plot, const DecisionBoundaryOptions& bounds, std::ostream& out) {
-    const std::array<Point, 4> corners{{{bounds.xMin, bounds.yMin}, {bounds.xMax, bounds.yMin},
-                                        {bounds.xMax, bounds.yMax}, {bounds.xMin, bounds.yMax}}};
+    const std::array<Point, 4> corners{{{bounds.xMin, bounds.yMin},
+                                        {bounds.xMax, bounds.yMin},
+                                        {bounds.xMax, bounds.yMax},
+                                        {bounds.xMin, bounds.yMax}}};
     std::array<double, 4> scores{};
     for (std::size_t i = 0; i < corners.size(); ++i) {
         scores[i] = plot.model.decisionFunction({corners[i].x, corners[i].y});
@@ -70,12 +72,13 @@ void drawRegions(const DecisionPlot& plot, const DecisionBoundaryOptions& bounds
         out << "\"/>\n";
     }
     if (boundary.size() == 2) {
-        out << "<line class=\"boundary\" x1=\"" << boundary[0].x << "\" y1=\"" << boundary[0].y
-            << "\" x2=\"" << boundary[1].x << "\" y2=\"" << boundary[1].y << "\"/>\n";
+        out << "<line class=\"boundary\" x1=\"" << boundary[0].x << "\" y1=\"" << boundary[0].y << "\" x2=\""
+            << boundary[1].x << "\" y2=\"" << boundary[1].y << "\"/>\n";
     }
 }
 
-void drawAxes(const DecisionBoundaryOptions& bounds, const char* xLabel, const char* yLabel, std::ostream& out) {
+void drawAxes(const DecisionBoundaryOptions& bounds, const char* xLabel, const char* yLabel,
+              std::ostream& out) {
     for (int tick : {0, 1}) {
         if (bounds.xMin <= tick && tick <= bounds.xMax) {
             const double x = project({static_cast<double>(tick), bounds.yMin}, bounds).x;
@@ -84,8 +87,8 @@ void drawAxes(const DecisionBoundaryOptions& bounds, const char* xLabel, const c
         }
         if (bounds.yMin <= tick && tick <= bounds.yMax) {
             const double y = project({bounds.xMin, static_cast<double>(tick)}, bounds).y;
-            out << "<path class=\"guide\" d=\"M108 " << y << "h324\"/><text x=\"88\" y=\"" << y + 6
-                << "\">" << tick << "</text>\n";
+            out << "<path class=\"guide\" d=\"M108 " << y << "h324\"/><text x=\"88\" y=\"" << y + 6 << "\">"
+                << tick << "</text>\n";
         }
     }
     out << R"(<rect x="108" y="72" width="324" height="324" fill="none" stroke="#90a5bb"/>)"
@@ -93,8 +96,8 @@ void drawAxes(const DecisionBoundaryOptions& bounds, const char* xLabel, const c
         << "<text class=\"axis\" transform=\"translate(54 234) rotate(-90)\">" << yLabel << "</text>\n";
 }
 
-void drawSamples(const DecisionPlot& plot, const DecisionBoundaryOptions& bounds,
-                 const DecisionPlot* sources, std::ostream& out) {
+void drawSamples(const DecisionPlot& plot, const DecisionBoundaryOptions& bounds, const DecisionPlot* sources,
+                 std::ostream& out) {
     std::map<std::pair<double, double>, std::string> captions;
     for (std::size_t i = 0; i < plot.samples.size(); ++i) {
         const double x = plot.samples[i][0];
@@ -126,8 +129,8 @@ void drawSamples(const DecisionPlot& plot, const DecisionBoundaryOptions& bounds
         const auto p = project({entry.first.first, entry.first.second}, bounds);
         const bool right = p.x > left + side / 2;
         out << "<text class=\"caption\" text-anchor=\"" << (right ? "end" : "start") << "\" x=\""
-            << p.x + (right ? -22 : 22) << "\" y=\"" << p.y + (p.y > top + side / 2 ? 28 : -17)
-            << "\">" << entry.second << "</text>\n";
+            << p.x + (right ? -22 : 22) << "\" y=\"" << p.y + (p.y > top + side / 2 ? 28 : -17) << "\">"
+            << entry.second << "</text>\n";
     }
 }
 
@@ -191,7 +194,7 @@ void DecisionBoundaryVisualizer::renderSvg(const DecisionPlot& plot, std::ostrea
 }
 
 void DecisionBoundaryVisualizer::renderXorSvg(const DecisionPlot& original, const DecisionPlot& hidden,
-                                             std::ostream& output) const {
+                                              std::ostream& output) const {
     validate(original);
     validate(hidden);
     if (original.labels != hidden.labels) {

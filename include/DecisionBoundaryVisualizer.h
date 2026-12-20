@@ -26,10 +26,8 @@ class DecisionBoundaryVisualizer {
 public:
     explicit DecisionBoundaryVisualizer(DecisionBoundaryOptions options = {});
 
-    void render(const Perceptron& perceptron,
-                const std::vector<std::vector<double>>& samples,
-                const std::vector<double>& labels,
-                std::ostream& output) const;
+    void render(const Perceptron& perceptron, const std::vector<std::vector<double>>& samples,
+                const std::vector<double>& labels, std::ostream& output) const;
 
     void renderSvg(const DecisionPlot& plot, std::ostream& output) const;
     void renderXorSvg(const DecisionPlot& original, const DecisionPlot& hidden, std::ostream& output) const;
