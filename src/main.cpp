@@ -1,8 +1,10 @@
 #include "Demo.h"
+#include "SpamDemo.h"
 
 #include <exception>
 #include <iomanip>
 #include <iostream>
+#include <stdexcept>
 #include <string_view>
 
 namespace {
@@ -27,7 +29,9 @@ void usage(std::string_view executable, std::ostream& out) {
     for (const auto& command : commands) {
         out << "  " << std::left << std::setw(14) << command.flag << command.help << '\n';
     }
-    out << "  --help        Show this help message.\n";
+    out << "  --spam [--model FILE] [TEXT|-]  Explain an SMS prediction or show examples.\n"
+        << "  --spam-train DATA MODEL         Train on labeled TSV data and save the classifier.\n"
+        << "  --help        Show this help message.\n";
 }
 } // namespace
 
@@ -38,12 +42,36 @@ int main(int argc, char* argv[]) {
             demo::runDemo(std::cout);
             return 0;
         }
+        const std::string_view option = argv[1];
+        if (option == "--spam") {
+            int next = 2;
+            const char* path = nullptr;
+            if (next < argc && std::string_view(argv[next]) == "--model") {
+                ++next;
+                if (next == argc) {
+                    throw std::invalid_argument("--model requires a file path");
+                }
+                path = argv[next++];
+            }
+            const char* message = next < argc ? argv[next++] : nullptr;
+            if (next < argc || (message && std::string_view(message).substr(0, 2) == "--")) {
+                throw std::invalid_argument("Use --spam [--model FILE] [\"message\"|-]");
+            }
+            demo::printSpam(std::cout, path, message, std::cin);
+            return 0;
+        }
+        if (option == "--spam-train") {
+            if (argc != 4) {
+                throw std::invalid_argument("Use --spam-train DATA MODEL");
+            }
+            demo::trainSpam(std::cout, argv[2], argv[3]);
+            return 0;
+        }
         if (argc != 2) {
             std::cerr << "Invalid argument count.\n";
             usage(executable, std::cerr);
             return 1;
         }
-        const std::string_view option = argv[1];
         if (option == "--help") {
             usage(executable, std::cout);
             return 0;

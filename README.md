@@ -34,7 +34,7 @@ ctest --test-dir build -C Release --output-on-failure
 
 ## Experiments
 
-Run the executable with one option at a time. For example, `./build/cpp-perceptron --trace` prints the AND training sequence.
+Choose an experiment with a command-line option. For example, `./build/cpp-perceptron --trace` prints the AND training sequence.
 
 | Run | What to look for |
 | --- | --- |
@@ -46,6 +46,9 @@ Run the executable with one option at a time. For example, `./build/cpp-perceptr
 | `--survey` | Train a fresh model on each of the 16 two-input truth tables. Compare XOR and XNOR with their connected solutions. |
 | `--half-adder` | Add two bits and check the sum and carry for every pair. |
 | `--full-adder` | Pass a carry-in to a second half adder and trace a worked example. |
+| `--spam` | Compare three English SMS messages and see each feature's contribution to the score. |
+| `--spam "your message"` | Classify a message offline. Use `--spam -` to read one line from standard input. |
+| `--spam-train DATA MODEL` | Train on a labeled file, evaluate on unseen messages and save a model for `--spam --model MODEL`. |
 | `--help` | List the available options. |
 
 ### Follow one update
@@ -76,6 +79,20 @@ With two binary inputs, the truth table has four rows. Each row has two possible
 Run `--half-adder` and find `A=1, B=1`. The connected XOR predicts the sum bit **0**. An AND neuron sees the original inputs and predicts the carry **1**. Read the output as carry followed by sum, giving binary **10**.
 
 Run `--full-adder` with the worked example `A=1, B=0, carry-in=1`. The first half adder gives sum 1 and carry 0. The second adds the carry-in to that sum, giving sum 0 and carry 1. OR combines the two carries, giving binary **10** again. The same trained models handle all eight triples.
+
+## Classify a text message
+
+The gates use two input bits. What happens when we give one perceptron 30 bits describing a message?
+
+```sh
+./build/cpp-perceptron --spam
+./build/cpp-perceptron --spam "Are you free now?"
+./build/cpp-perceptron --spam "Are you free for lunch tomorrow?"
+```
+
+The first question gets flagged as spam. The bias is −3, `free` contributes +3 and `now` adds +1. The second question drops `now` and adds the `plans` feature, worth −3. The prediction changes to **ham** (an ordinary message). This false positive shows how easily a short question can lose context.
+
+The [bundled model](models/sms-v1.model) runs offline. It learned from the [UCI SMS Spam Collection](https://doi.org/10.24432/C5CC84) by Almeida and Hidalgo. The [SMS walkthrough](docs/spam.md) shows how to train a model with ten original examples, reproduce the full evaluation and interpret the mistakes.
 
 ## Save and reload a model
 
@@ -110,6 +127,8 @@ On Windows, use `cmd /c "build\Release\cpp-perceptron.exe --svg > docs\xor.svg"`
 ## Read the code
 
 - [Perceptron](src/Perceptron.cpp) implements scoring, updates, early stopping, tracing and Pocket.
+- [Model I/O](src/ModelIO.cpp) reads and writes the learned parameters.
+- [SMS classifier](src/SpamClassifier.cpp) turns text into features and evaluates a trained perceptron.
 - [Logic gates](src/LogicGates.cpp) shows how the models connect. [Circuit tests](tests/CircuitTests.cpp) check the results.
 - [Technical details](docs/perceptron-technical-details.md) explains the math and [historical background](docs/perceptron-history.md) gives context.
 

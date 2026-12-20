@@ -1,6 +1,8 @@
 # Contributing to C++ Perceptron
 
-Keep the examples readable one gate at a time. Put the learning rule in `src/Perceptron.cpp`, circuits in `src/LogicGates.cpp`, output in `src/Demo.cpp` and argument handling in `src/main.cpp`. Use independent expected answers in the tests.
+Keep the learning rule in `src/Perceptron.cpp`, serialization in `src/ModelIO.cpp`, circuits in `src/LogicGates.cpp` and SMS features in `src/SpamClassifier.cpp`. Put console output in `src/Demo.cpp` or `src/SpamDemo.cpp` and argument handling in `src/main.cpp`. Use independent expected answers in the tests.
+
+If you change how the [SMS features](docs/spam.md) are computed, update the schema version, retrain the model and check the worked examples. Use invented messages in tests. Keep the downloaded corpus and private messages out of Git.
 
 ## Build and test
 

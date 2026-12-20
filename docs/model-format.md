@@ -37,3 +37,7 @@ auto copy = Perceptron::load(buffer);
 Include `<sstream>` for this in-memory example. The caller owns the stream. Loading consumes the entire model, including trailing whitespace. To continue learning, call `copy.train(...)` with new examples and your preferred training mode.
 
 Malformed headers, unsupported versions, missing or surplus weights, non-finite numbers, invalid rates and file I/O failures produce exceptions derived from `std::runtime_error`. The loader checks the declared feature count against the weights it actually reads before constructing a model. See [ModelIO.cpp](../src/ModelIO.cpp) and [the round-trip tests](../tests/SerializationTests.cpp).
+
+## SMS model files
+
+An [SMS classifier](spam.md) associates each weight with a specific text feature. `spam::save(model, stream)` adds a `cpp-sms 1` header and the 30 ordered feature names before a standard `cpp-perceptron 1` model. `spam::load(stream)` checks the version, every feature name, its position and the number of weights. Use this loader for [sms-v1.model](../models/sms-v1.model). A generic numeric model alone cannot identify the meaning of its inputs.

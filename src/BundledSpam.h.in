@@ -1,0 +1,7 @@
+#ifndef BUNDLED_SPAM_H
+#define BUNDLED_SPAM_H
+
+// Embedded at configure time so the CLI can run from any working directory.
+inline constexpr char bundledSpamModel[] = R"MODEL(@SPAM_MODEL@)MODEL";
+
+#endif
