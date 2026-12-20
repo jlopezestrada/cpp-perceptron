@@ -18,8 +18,12 @@ add_library(perceptron src/Perceptron.cpp src/DecisionBoundaryVisualizer.cpp)
 target_include_directories(perceptron PUBLIC include)
 enable_project_warnings(perceptron)
 
+add_library(logic_gates src/LogicGates.cpp)
+target_link_libraries(logic_gates PUBLIC perceptron)
+enable_project_warnings(logic_gates)
+
 add_executable(cpp-perceptron src/main.cpp)
-target_link_libraries(cpp-perceptron PRIVATE perceptron)
+target_link_libraries(cpp-perceptron PRIVATE logic_gates)
 enable_project_warnings(cpp-perceptron)
 
 enable_testing()
@@ -29,3 +33,11 @@ target_link_libraries(perceptron_tests PRIVATE perceptron)
 enable_project_warnings(perceptron_tests)
 
 add_test(NAME perceptron_tests COMMAND perceptron_tests)
+
+add_executable(circuit_tests tests/CircuitTests.cpp)
+target_link_libraries(circuit_tests PRIVATE logic_gates)
+enable_project_warnings(circuit_tests)
+add_test(NAME circuit_tests COMMAND circuit_tests)
+
+add_test(NAME cli_tests COMMAND "${CMAKE_COMMAND}"
+    "-DDEMO=$<TARGET_FILE:cpp-perceptron>" -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/CheckCLI.cmake")
