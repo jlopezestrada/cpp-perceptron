@@ -35,6 +35,8 @@ using StepObserver = std::function<void(const TrainingStep&)>;
 class Perceptron {
 public:
     explicit Perceptron(std::size_t n_features, double learningRate);
+    // A non-finite score or proposed update throws std::overflow_error.
+    // Earlier completed updates survive, but the failing example changes no parameters.
     TrainingResult train(const std::vector<std::vector<double>>& inputs,
                          const std::vector<double>& labels, int epochs,
                          TrainingMode mode = TrainingMode::Standard, const StepObserver& observer = {});
@@ -49,7 +51,6 @@ private:
     std::vector<double> weights;
 
     void validateInput(const std::vector<double>& input) const;
-    double scoreValidated(const std::vector<double>& input) const;
 };
 
 #endif

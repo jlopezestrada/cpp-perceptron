@@ -140,6 +140,57 @@ void rejectsInvalidPredictionInput() {
     expectInvalidArgument([&] { perceptron.predict({1, 0, 1}); }, "reject long prediction input");
 }
 
+template <typename Function>
+void expectOverflow(Function function, const std::string& message) {
+    try {
+        function();
+    } catch (const std::overflow_error&) {
+        return;
+    }
+    throw std::runtime_error(message + ": expected std::overflow_error");
+}
+
+void rejectsNonFiniteOperandsBeforeTraining() {
+    for (const double value : {std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::infinity(),
+                               -std::numeric_limits<double>::infinity()}) {
+        expectInvalidArgument([&] { Perceptron model(1, value); }, "non-finite learning rate");
+        Perceptron model(1, 1);
+        expectInvalidArgument([&] { model.train({{1}, {value}}, {1, 1}, 1); }, "non-finite input");
+        expectInvalidArgument([&] { model.train({{1}, {1}}, {1, value}, 1); }, "non-finite target");
+        expectInvalidArgument([&] { model.predict({value}); }, "non-finite prediction input");
+        expect(model.getWeights()[0] == 0 && model.getBias() == 0, "data validation must precede every update");
+    }
+}
+
+void rejectsNonFiniteResultsAtomically() {
+    const double largest = std::numeric_limits<double>::max();
+    Perceptron model(1, 2);
+    expectOverflow([&] { model.train({{largest}}, {1}, 1); }, "weight overflow");
+    expect(model.getWeights()[0] == 0 && model.getBias() == 0, "failed update changed model");
+    model.train({{1}}, {1}, 1);
+    expect(model.predict({1}) == 1, "model remains trainable");
+    expectOverflow([&] { model.predict({largest}); }, "overflow cannot become a prediction");
+    expectOverflow([&] { model.decisionFunction({largest}); }, "score product overflow");
+
+    Perceptron multi(2, 2);
+    expectOverflow([&] { multi.train({{1, largest}}, {1}, 1); }, "second feature overflow");
+    expect(multi.getWeights() == std::vector<double>{0, 0} && multi.getBias() == 0, "partial weight update");
+
+    const double rate = largest * 0.75;
+    Perceptron bias(1, rate);
+    expectOverflow([&] { bias.train({{1}, {-1}}, {1, 1}, 1); }, "second update overflows bias");
+    expect(bias.getWeights()[0] == rate && bias.getBias() == rate, "preserve exactly the first update");
+    expectOverflow([&] { bias.decisionFunction({1}); }, "finite product overflows running score");
+
+    Perceptron training(1, 1);
+    expectOverflow([&] { training.train({{2}, {largest}}, {1, 1}, 1); }, "score overflow in training");
+    expect(training.getWeights()[0] == 2 && training.getBias() == 1, "preserve preceding example on score error");
+    Perceptron pocket(1, 1);
+    expectOverflow([&] { pocket.train({{2}, {largest}}, {1, 1}, 1, TrainingMode::Pocket); },
+                   "overflow evaluating a Pocket candidate");
+    expect(pocket.getWeights()[0] == 0 && pocket.getBias() == 0, "discard unscorable Pocket candidate");
+}
+
 void exposesDecisionScores() {
     Perceptron model(1, 0.5);
     model.train({{1}}, {1}, 1);
@@ -428,6 +479,8 @@ int main() {
         rejectsInvalidConstructorArguments();
         rejectsInvalidTrainingData();
         rejectsInvalidPredictionInput();
+        rejectsNonFiniteOperandsBeforeTraining();
+        rejectsNonFiniteResultsAtomically();
         exposesDecisionScores();
         reportsConvergenceAndTracesUpdates();
         pocketKeepsEarliestBestState();

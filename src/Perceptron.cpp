@@ -9,6 +9,23 @@ namespace {
 double activate(double score) {
     return score > 0.0 ? 1.0 : 0.0;
 }
+
+double checked(double value, const char* message) {
+    if (!std::isfinite(value)) {
+        throw std::overflow_error(message);
+    }
+    return value;
+}
+
+// All public entry points validate the input dimensions and values first.
+double scoreValidated(const std::vector<double>& weights, double bias, const std::vector<double>& input) {
+    double score = bias;
+    for (std::size_t i = 0; i < weights.size(); ++i) {
+        const double contribution = checked(weights[i] * input[i], "non-finite weighted input");
+        score = checked(score + contribution, "non-finite decision score");
+    }
+    return score;
+}
 } // namespace
 
 std::size_t TrainingResult::epochsRun() const {
@@ -53,43 +70,49 @@ TrainingResult Perceptron::train(const std::vector<std::vector<double>>& inputs,
     }
 
     // Pocket evaluates a fixed model against the entire data set after each change.
-    const auto countErrors = [&]() {
+    const auto countErrors = [&](const std::vector<double>& values, double offset) {
         std::size_t errors = 0;
         for (std::size_t i = 0; i < inputs.size(); ++i) {
-            errors += activate(scoreValidated(inputs[i])) != labels[i];
+            errors += activate(scoreValidated(values, offset, inputs[i])) != labels[i];
         }
         return errors;
     };
     const bool pocket = mode == TrainingMode::Pocket;
-    std::size_t bestErrors = pocket ? countErrors() : 0;
+    std::size_t bestErrors = pocket ? countErrors(weights, bias) : 0;
     auto bestWeights = pocket ? weights : std::vector<double>{};
     double bestBias = bias;
 
+    std::vector<double> candidate(weights.size());
     TrainingResult result;
     for (int epoch = 0; epoch < epochs; ++epoch) {
         std::size_t mistakes = 0;
         for (std::size_t i = 0; i < inputs.size(); ++i) {
             const auto& input = inputs[i];
-            const double score = scoreValidated(input);
+            const double score = scoreValidated(weights, bias, input);
             const double prediction = activate(score);
             const double error = labels[i] - prediction;
             auto before = observer ? weights : std::vector<double>{};
             const double oldBias = bias;
             if (error != 0.0) {
                 ++mistakes;
+                // Prepare the whole update before touching the model. A later feature,
+                // the bias, or Pocket's evaluation may still overflow.
+                const double change = learningRate * error;
                 for (std::size_t j = 0; j < weights.size(); ++j) {
-                    weights[j] += learningRate * error * input[j];
+                    const double delta = checked(change * input[j], "non-finite weight change");
+                    candidate[j] = checked(weights[j] + delta, "non-finite weight");
                 }
-                bias += learningRate * error;
-
+                const double newBias = checked(bias + change, "non-finite bias");
                 if (pocket) {
-                    const auto errors = countErrors();
+                    const auto errors = countErrors(candidate, newBias);
                     if (errors < bestErrors) {
-                        bestWeights = weights;
-                        bestBias = bias;
+                        bestWeights = candidate;
+                        bestBias = newBias;
                         bestErrors = errors;
                     }
                 }
+                weights.swap(candidate);
+                bias = newBias;
             }
             if (observer) {
                 observer({static_cast<std::size_t>(epoch) + 1, i + 1, input, labels[i], score, prediction, error,
@@ -108,17 +131,9 @@ TrainingResult Perceptron::train(const std::vector<std::vector<double>>& inputs,
     return result;
 }
 
-double Perceptron::scoreValidated(const std::vector<double>& input) const {
-    double score = bias;
-    for (std::size_t i = 0; i < weights.size(); ++i) {
-        score += weights[i] * input[i];
-    }
-    return score;
-}
-
 double Perceptron::decisionFunction(const std::vector<double>& input) const {
     validateInput(input);
-    return scoreValidated(input);
+    return scoreValidated(weights, bias, input);
 }
 
 double Perceptron::predict(const std::vector<double>& input) const {

@@ -48,6 +48,12 @@ The default training mode keeps the last parameters. `TrainingMode::Pocket` coun
 
 Run `cpp-perceptron --pocket`. With sample order `00, 11, 01, 10`, the XOR model briefly scores 3/4 after `01` in the second epoch. The next update loses that solution. Ordinary training finishes with 2/4 after 25 passes, while Pocket keeps 3/4. Checking only at epoch boundaries would miss it. Pocket costs an extra evaluation of every example after each update and still uses a single linear decision boundary.
 
+### Invalid data and arithmetic overflow
+
+The constructor, training and prediction reject invalid arguments with `std::invalid_argument`. Training checks the entire data set before the first update, including dimensions, finite inputs and binary labels.
+
+A finite input can still cause overflow when multiplied by a weight or learning rate. Scoring and training throw `std::overflow_error` if an intermediate result is non-finite. Each update is prepared in temporary storage. The weights and bias change together only after the whole candidate passes the arithmetic checks, including any Pocket evaluation. Earlier successful updates remain in the model. The failed example produces no trace event.
+
 ## Decision Boundary
 
 For two input features, the perceptron's decision boundary is a line:
