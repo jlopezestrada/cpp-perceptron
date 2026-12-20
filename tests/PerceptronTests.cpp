@@ -140,6 +140,84 @@ void rejectsInvalidPredictionInput() {
     expectInvalidArgument([&] { perceptron.predict({1, 0, 1}); }, "reject long prediction input");
 }
 
+void exposesDecisionScores() {
+    Perceptron model(1, 0.5);
+    model.train({{1}}, {1}, 1);
+    for (double x : {-2.0, -1.0, 0.0}) {
+        const double score = model.decisionFunction({x});
+        expect(score == 0.5 + 0.5 * x, "wrong decision score");
+        expect(model.predict({x}) == (score > 0.0 ? 1 : 0), "score and prediction disagree");
+    }
+    expectInvalidArgument([&] { model.decisionFunction({}); }, "score checks dimensions");
+    expectInvalidArgument([&] { model.decisionFunction({std::numeric_limits<double>::infinity()}); },
+                          "score rejects non-finite features");
+}
+
+void reportsConvergenceAndTracesUpdates() {
+    const auto& inputs = binaryLogicInputs();
+    const std::vector<double> labels{0, 0, 0, 1};
+    Perceptron plain(2, 0.001);
+    Perceptron traced(2, 0.001);
+    const auto baseline = plain.train(inputs, labels, 25);
+    std::vector<TrainingStep> steps;
+    const auto observe = [&](const TrainingStep& step) { steps.push_back(step); };
+    const auto result = traced.train(inputs, labels, 25, TrainingMode::Standard, observe);
+    expect(result.converged() && result.epochsRun() == 6 && result.updates() == 10, "AND convergence");
+    expect(result.mistakesPerEpoch == std::vector<std::size_t>{1, 3, 3, 2, 1, 0}, "AND mistakes per pass");
+    expect(result.mistakesPerEpoch == baseline.mistakesPerEpoch && traced.getWeights() == plain.getWeights() &&
+           traced.getBias() == plain.getBias(), "tracing must preserve training");
+    expect(steps.size() == result.epochsRun() * inputs.size(), "trace must stop on convergence");
+    const auto& positive = steps.at(3);
+    expect(positive.epoch == 1 && positive.sample == 4 && positive.input == inputs[3] && positive.error == 1 &&
+           positive.score == 0 && positive.prediction == 0 && positive.target == 1 &&
+           positive.weightsAfter == std::vector<double>{0.001, 0.001} && positive.biasAfter == 0.001,
+           "trace of the first positive update");
+    const auto& negative = steps.at(4);
+    expect(negative.error == -1 && negative.biasBefore == 0.001 && negative.biasAfter == 0 &&
+           negative.weightsBefore == negative.weightsAfter, "trace of a bias-only negative update");
+    const auto& last = steps.back();
+    expect(last.error == 0 && last.biasBefore == last.biasAfter && last.weightsBefore == last.weightsAfter,
+           "correct predictions change nothing");
+    steps.clear();
+    expectInvalidArgument([&] { traced.train(inputs, {0, 0, 0, 2}, 10, TrainingMode::Standard, observe); },
+                          "reject malformed data before tracing");
+    expect(steps.empty(), "invalid data must produce no trace");
+
+    Perceptron single(2, 0.001);
+    const auto trial = single.train(inputs, {0, 1, 1, 0}, 25);
+    expect(!trial.converged() && trial.epochsRun() == 25 && trial.updates() == 97, "XOR epoch limit");
+}
+
+void pocketKeepsEarliestBestState() {
+    const auto& inputs = binaryLogicInputs();
+    Perceptron tied(2, 0.001);
+    tied.train(inputs, {0, 1, 1, 0}, 25, TrainingMode::Pocket);
+    expect(tied.getWeights() == std::vector<double>{0, 0} && tied.getBias() == 0, "keep initial state on a tie");
+
+    const std::vector<std::vector<double>> ordered{{0, 0}, {1, 1}, {0, 1}, {1, 0}};
+    const std::vector<double> targets{0, 0, 1, 1};
+    Perceptron standard(2, 0.001);
+    Perceptron pocket(2, 0.001);
+    standard.train(ordered, targets, 25);
+    const auto result = pocket.train(ordered, targets, 25, TrainingMode::Pocket);
+    std::size_t finalErrors = 0;
+    std::size_t bestErrors = 0;
+    for (std::size_t i = 0; i < targets.size(); ++i) {
+        finalErrors += standard.predict(ordered[i]) != targets[i];
+        bestErrors += pocket.predict(ordered[i]) != targets[i];
+    }
+    expect(!result.converged() && result.epochsRun() == 25, "Pocket must respect the epoch budget");
+    expect(finalErrors == 2 && bestErrors == 1, "Pocket should catch the best state inside an epoch");
+
+    Perceptron orGate(2, 0.001);
+    const std::vector<double> labels{0, 1, 1, 1};
+    const auto learned = orGate.train(inputs, labels, 25, TrainingMode::Pocket);
+    expect(learned.converged() && learned.epochsRun() == 4, "Pocket should converge on OR");
+    for (std::size_t i = 0; i < labels.size(); ++i) {
+        expect(orGate.predict(inputs[i]) == labels[i], "Pocket lost the OR solution");
+    }
+}
+
 void rendersDecisionBoundaryPlot() {
     Perceptron perceptron(2, 0.001);
     const std::vector<std::vector<double>> inputs = {{0, 0}, {0, 1}, {1, 0}, {1, 1}};
@@ -294,6 +372,9 @@ int main() {
         rejectsInvalidConstructorArguments();
         rejectsInvalidTrainingData();
         rejectsInvalidPredictionInput();
+        exposesDecisionScores();
+        reportsConvergenceAndTracesUpdates();
+        pocketKeepsEarliestBestState();
         rendersDecisionBoundaryPlot();
         placesSamplesOnNearestGridCell();
         skipsSamplesOutsideVisualizationBounds();

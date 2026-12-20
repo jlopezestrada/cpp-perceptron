@@ -88,10 +88,8 @@ void DecisionBoundaryVisualizer::render(const Perceptron& perceptron,
 
         for (std::size_t column = 0; column < options.width; column++) {
             const double x = options.xMin + static_cast<double>(column) * xStep;
-            const double prediction = perceptron.predict({x, y});
-            char marker = prediction == 1.0 ? '+' : '.';
-
-            const double boundaryValue = weights[0] * x + weights[1] * y + perceptron.getBias();
+            const double boundaryValue = perceptron.decisionFunction({x, y});
+            char marker = boundaryValue > 0.0 ? '+' : '.';
             if (std::abs(boundaryValue) <= boundaryThreshold) {
                 marker = '#';
             }

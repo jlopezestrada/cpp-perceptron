@@ -2,23 +2,54 @@
 #define PERCEPTRON_H
 
 #include <cstddef>
+#include <functional>
 #include <vector>
 
-class Perceptron {
-private:
-    std::size_t n_features = 0;
-    double bias = 0.0;
-    double learningRate = 0.0;
-    std::vector<double> weights;
-    double activationFunction(double weightSum) const;
-    void validateInput(const std::vector<double>& input) const;
+enum class TrainingMode { Standard, Pocket };
 
+struct TrainingResult {
+    std::vector<std::size_t> mistakesPerEpoch;
+
+    std::size_t epochsRun() const;
+    std::size_t updates() const;
+    bool converged() const;
+};
+
+// Each event owns its values so an observer can keep a snapshot after the callback.
+struct TrainingStep {
+    std::size_t epoch;
+    std::size_t sample;
+    std::vector<double> input;
+    double target;
+    double score;
+    double prediction;
+    double error;
+    std::vector<double> weightsBefore;
+    double biasBefore;
+    std::vector<double> weightsAfter;
+    double biasAfter;
+};
+
+using StepObserver = std::function<void(const TrainingStep&)>;
+
+class Perceptron {
 public:
     explicit Perceptron(std::size_t n_features, double learningRate);
-    void train(const std::vector<std::vector<double>>& inputs, const std::vector<double>& labels, int epochs);
+    TrainingResult train(const std::vector<std::vector<double>>& inputs,
+                         const std::vector<double>& labels, int epochs,
+                         TrainingMode mode = TrainingMode::Standard, const StepObserver& observer = {});
+    double decisionFunction(const std::vector<double>& input) const;
     double predict(const std::vector<double>& input) const;
     const std::vector<double>& getWeights() const;
     double getBias() const;
+
+private:
+    double bias = 0.0;
+    double learningRate;
+    std::vector<double> weights;
+
+    void validateInput(const std::vector<double>& input) const;
+    double scoreValidated(const std::vector<double>& input) const;
 };
 
 #endif

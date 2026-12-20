@@ -45,3 +45,12 @@ run_demo(1 --unknown)
 expect_text(err "Unknown option: --unknown")
 run_demo(1 --graphs --help)
 expect_text(err "Invalid argument count")
+
+run_demo(0 --trace)
+expect_text(out "Mistakes during each pass: 1 3 3 2 1 0")
+expect_text(out "6 epochs, 10 updates")
+expect_text(out "Errors after training: 0/4")
+
+run_demo(0 --pocket)
+expect_text(out "Final: 2/4 correct")
+expect_text(out "Pocket: 3/4 correct")

@@ -3,9 +3,9 @@
 #include <utility>
 
 namespace logic {
-Gate::Gate(const char* name, const char* description, Row targets)
+Gate::Gate(const char* name, const char* description, Row targets, const StepObserver& observer)
     : name(name), description(description), targets(std::move(targets)) {
-    model.train(inputs, this->targets, maxEpochs);
+    training = model.train(inputs, this->targets, maxEpochs, TrainingMode::Standard, observer);
 }
 
 Row Gates::hiddenPair(const Row& input) const {
@@ -22,5 +22,13 @@ XorExperiment::XorExperiment(const Gates& gates) {
         hiddenInputs.push_back(gates.hiddenPair(input));
     }
     fittedOutput.train(hiddenInputs, single.targets, maxEpochs);
+}
+
+PocketExperiment::PocketExperiment() {
+    // In this order the best state occurs inside an epoch, after seeing 01.
+    const Samples ordered{{0, 0}, {1, 1}, {0, 1}, {1, 0}};
+    const Row targets{0, 0, 1, 1};
+    standard.train(ordered, targets, maxEpochs);
+    pocket.train(ordered, targets, maxEpochs, TrainingMode::Pocket);
 }
 } // namespace logic

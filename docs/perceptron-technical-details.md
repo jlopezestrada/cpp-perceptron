@@ -21,7 +21,7 @@ The bias shifts the decision boundary. Without a bias term, every boundary must 
 
 ## Training Rule
 
-Training loops over labeled examples for a fixed number of epochs. For each example, the model predicts a label and compares it with the target label:
+Training visits the labeled examples in order until a pass makes no mistakes or the epoch budget runs out. For each example, the model predicts a label and compares it with the target label:
 
 ```text
 error = target - prediction
@@ -34,7 +34,19 @@ wi = wi + learning_rate * error * xi
 b  = b  + learning_rate * error
 ```
 
-The learning rate controls the update size. A small learning rate makes small corrections. A larger learning rate changes the model faster, but it can also make training less stable.
+With zero initialization, a fixed example order and a constant positive learning rate, scaling the rate scales all the weights and the bias together in exact arithmetic. The sign of the score and the number of updates stay the same. In floating-point arithmetic, rounding near a score of zero can affect the decision.
+
+### Observe a pass
+
+Run `cpp-perceptron --trace` to see every AND example. On the first visit to `11`, the score is zero. The strict threshold predicts 0, so the error is +1. With rate 0.001 the two weights and the bias each increase from 0 to 0.001. The next input is `00`, which scores 0.001. The prediction is 1 and the target is 0, so only the bias changes, back to zero.
+
+`train()` returns a `TrainingResult` with `mistakesPerEpoch`, `updates()`, `epochsRun()` and `converged()`. The optional observer receives a snapshot for each example, including correct predictions. The model stores no trace. Mistakes count decisions made while the parameters change. To measure final accuracy, evaluate the entire data set again without updating it.
+
+### Remember the best state with Pocket
+
+The default training mode keeps the last parameters. `TrainingMode::Pocket` counts errors on the whole training set at the start and after each update. It replaces the saved parameters only on a strict improvement, keeping the earliest state on ties. The online updates and stopping criterion are unchanged. The saved model is restored when training finishes.
+
+Run `cpp-perceptron --pocket`. With sample order `00, 11, 01, 10`, the XOR model briefly scores 3/4 after `01` in the second epoch. The next update loses that solution. Ordinary training finishes with 2/4 after 25 passes, while Pocket keeps 3/4. Checking only at epoch boundaries would miss it. Pocket costs an extra evaluation of every example after each update and still uses a single linear decision boundary.
 
 ## Decision Boundary
 
