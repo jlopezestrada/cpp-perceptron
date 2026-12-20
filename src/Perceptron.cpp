@@ -158,3 +158,7 @@ const std::vector<double>& Perceptron::getWeights() const {
 double Perceptron::getBias() const {
     return bias;
 }
+
+double Perceptron::getLearningRate() const {
+    return learningRate;
+}

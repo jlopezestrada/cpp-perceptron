@@ -3,6 +3,8 @@
 
 #include <cstddef>
 #include <functional>
+#include <iosfwd>
+#include <string>
 #include <vector>
 
 enum class TrainingMode { Standard, Pocket };
@@ -44,6 +46,12 @@ public:
     double predict(const std::vector<double>& input) const;
     const std::vector<double>& getWeights() const;
     double getBias() const;
+    double getLearningRate() const;
+
+    void save(std::ostream& output) const;
+    void save(const std::string& path) const;
+    static Perceptron load(std::istream& input);
+    static Perceptron load(const std::string& path);
 
 private:
     double bias = 0.0;

@@ -77,6 +77,26 @@ Run `--half-adder` and find `A=1, B=1`. The connected XOR predicts the sum bit *
 
 Run `--full-adder` with the worked example `A=1, B=0, carry-in=1`. The first half adder gives sum 1 and carry 0. The second adds the carry-in to that sum, giving sum 0 and carry 1. OR combines the two carries, giving binary **10** again. The same trained models handle all eight triples.
 
+## Save and reload a model
+
+Use the same feature order when predicting with a saved model. This example learns AND and restores it directly from disk.
+
+```cpp
+#include "Perceptron.h"
+#include <iostream>
+
+int main() {
+    Perceptron gate(2, 0.001);
+    gate.train({{0, 0}, {0, 1}, {1, 0}, {1, 1}}, {0, 0, 0, 1}, 25);
+    gate.save("and.model");
+
+    auto loaded = Perceptron::load("and.model");
+    std::cout << loaded.predict({1, 1}) << '\n'; // 1
+}
+```
+
+Both methods also accept streams. See the [versioned text format](docs/model-format.md) for a complete file and details about validation.
+
 ## Reproduce the figure
 
 From the repository root, regenerate the example after a deliberate change to the diagram or training settings.

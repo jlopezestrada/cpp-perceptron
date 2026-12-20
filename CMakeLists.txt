@@ -14,7 +14,12 @@ function(enable_project_warnings target)
     endif()
 endfunction()
 
-add_library(perceptron src/Perceptron.cpp src/DecisionBoundaryVisualizer.cpp src/DecisionBoundarySvg.cpp)
+add_library(perceptron
+    src/Perceptron.cpp
+    src/ModelIO.cpp
+    src/DecisionBoundaryVisualizer.cpp
+    src/DecisionBoundarySvg.cpp
+)
 target_include_directories(perceptron PUBLIC include)
 enable_project_warnings(perceptron)
 
@@ -33,6 +38,11 @@ target_link_libraries(perceptron_tests PRIVATE perceptron)
 enable_project_warnings(perceptron_tests)
 
 add_test(NAME perceptron_tests COMMAND perceptron_tests)
+
+add_executable(serialization_tests tests/SerializationTests.cpp)
+target_link_libraries(serialization_tests PRIVATE perceptron)
+enable_project_warnings(serialization_tests)
+add_test(NAME serialization_tests COMMAND serialization_tests "${CMAKE_CURRENT_BINARY_DIR}/round trip.model")
 
 add_executable(circuit_tests tests/CircuitTests.cpp)
 target_link_libraries(circuit_tests PRIVATE logic_gates)
