@@ -4,9 +4,9 @@
 #include <utility>
 
 namespace logic {
-Gate::Gate(const char* name, const char* description, Row targets, const StepObserver& observer)
-    : name(name), description(description), targets(std::move(targets)) {
-    training = model.train(inputs, this->targets, maxEpochs, TrainingMode::Standard, observer);
+Gate::Gate(Row labels, const StepObserver& observer)
+    : targets(std::move(labels)) {
+    training = model.train(inputs, targets, maxEpochs, TrainingMode::Standard, observer);
 }
 
 Row Gates::hiddenPair(const Row& input) const {

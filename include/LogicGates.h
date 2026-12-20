@@ -18,14 +18,11 @@ inline const Row andTargets{0, 0, 0, 1};
 inline const Row xorTargets{0, 1, 1, 0};
 
 struct Gate {
-    const char* name;
-    const char* description;
     Row targets;
     Perceptron model{2, learningRate};
-
     TrainingResult training;
 
-    Gate(const char* name, const char* description, Row targets, const StepObserver& observer = {});
+    explicit Gate(Row targets, const StepObserver& observer = {});
 };
 
 struct AdderResult {
@@ -43,10 +40,10 @@ struct FullAdderResult {
 
 // Train once on each gate's own labels. Inference only reads the models.
 struct Gates {
-    Gate andGate{"AND", "Both inputs are 1.", andTargets};
-    Gate orGate{"OR", "At least one input is 1.", {0, 1, 1, 1}};
-    Gate nandGate{"NAND", "At least one input is 0.", {1, 1, 1, 0}};
-    Gate norGate{"NOR", "Both inputs are 0.", {1, 0, 0, 0}};
+    Gate andGate{andTargets};
+    Gate orGate{{0, 1, 1, 1}};
+    Gate nandGate{{1, 1, 1, 0}};
+    Gate norGate{{1, 0, 0, 0}};
 
     Row hiddenPair(const Row& input) const;
     double predictXor(const Row& input) const;
@@ -56,7 +53,7 @@ struct Gates {
 };
 
 struct XorExperiment {
-    Gate single{"XOR", "Exactly one input is 1.", xorTargets};
+    Gate single{xorTargets};
     Samples hiddenInputs;
     Perceptron fittedOutput{2, learningRate};
 

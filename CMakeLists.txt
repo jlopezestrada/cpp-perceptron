@@ -22,7 +22,7 @@ add_library(logic_gates src/LogicGates.cpp)
 target_link_libraries(logic_gates PUBLIC perceptron)
 enable_project_warnings(logic_gates)
 
-add_executable(cpp-perceptron src/main.cpp)
+add_executable(cpp-perceptron src/main.cpp src/Demo.cpp)
 target_link_libraries(cpp-perceptron PRIVATE logic_gates)
 enable_project_warnings(cpp-perceptron)
 
