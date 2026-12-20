@@ -212,8 +212,8 @@ void DecisionBoundaryVisualizer::renderXorSvg(const DecisionPlot& original, cons
         const bool a = row[0] == 1;
         const bool b = row[1] == 1;
         const auto index = static_cast<std::size_t>(2 * row[0] + row[1]);
-        if (seen[index] || original.labels[i] != (a != b) || hidden.samples[i][0] != (a || b) ||
-            hidden.samples[i][1] != !(a && b)) {
+        if (seen[index] || original.labels[i] != (a != b ? 1.0 : 0.0) ||
+            hidden.samples[i][0] != (a || b ? 1.0 : 0.0) || hidden.samples[i][1] != (a && b ? 0.0 : 1.0)) {
             throw std::invalid_argument("Expected each XOR input once with matching OR and NAND features");
         }
         seen[index] = true;

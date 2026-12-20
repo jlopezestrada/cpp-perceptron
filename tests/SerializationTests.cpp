@@ -88,6 +88,14 @@ void rejectInvalidFiles() {
     check(smallest.getWeights()[0] == std::numeric_limits<double>::denorm_min() &&
               smallest.getWeights()[1] == 0 && smallest.predict({1, 0}) == 1,
           "tiny positive weight lost");
+    std::istringstream negative(prefix + "-4.9406564584124654e-324 0");
+    const auto signedTiny = Perceptron::load(negative);
+    check(signedTiny.getWeights()[0] == -std::numeric_limits<double>::denorm_min(),
+          "tiny negative weight lost");
+    std::stringstream roundTrip;
+    signedTiny.save(roundTrip);
+    sameModel(signedTiny, Perceptron::load(roundTrip));
+
     const std::vector<std::string> invalid{
         "",
         "unknown 1",
@@ -108,6 +116,7 @@ void rejectInvalidFiles() {
         prefix + "0 1junk",
         prefix + "nan 0",
         prefix + "1e9999 0",
+        prefix + "4.9406564584124654e-324junk 0",
         prefix + "1e-9999 0",
         prefix + "0 -1e-9999",
         "cpp-perceptron 1 features 1 learning_rate 1 bias 1e-9999 weights 1",

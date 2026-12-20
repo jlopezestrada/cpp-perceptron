@@ -41,7 +41,11 @@ double readNumber(std::istream& input, const char* field) {
     std::istringstream number(text);
     number.imbue(std::locale::classic());
     double value = 0;
-    if (!(number >> value) || !number.eof() || !std::isfinite(value)) {
+    number >> value;
+    // libc++ can signal a range error for a correctly parsed, nonzero subnormal.
+    // Accept that case only after the entire token was consumed.
+    const bool subnormal = std::fpclassify(value) == FP_SUBNORMAL;
+    if (!number.eof() || number.bad() || (number.fail() && !subnormal) || !std::isfinite(value)) {
         throw std::runtime_error(std::string("Expected a finite model value for ") + field);
     }
     // Some standard libraries silently parse a tiny nonzero decimal as zero.

@@ -275,7 +275,7 @@ void pocketKeepsEarliestBestState() {
         for (std::size_t i = 0; i < row.size(); ++i) {
             score += finish.weights[i] * row[i];
         }
-        expect(score == pocket.decisionFunction(row) && (score > 0) == pocket.predict(row),
+        expect(score == pocket.decisionFunction(row) && (score > 0 ? 1.0 : 0.0) == pocket.predict(row),
                "replay and returned Pocket model disagree");
     }
     std::size_t finalErrors = 0;

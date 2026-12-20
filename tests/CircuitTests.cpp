@@ -126,7 +126,7 @@ void checkInference() {
         for (const auto& event : events) {
             const auto score = event.bias + event.weights.at(0) * event.inputs.at(0) +
                                event.weights.at(1) * event.inputs.at(1);
-            check(event.score == score && event.output == (score > 0), "Gate calculation");
+            check(event.score == score && event.output == (score > 0 ? 1.0 : 0.0), "Gate calculation");
         }
         check(events.back().output == result && result == gates.predictXor(row), "Trace changed output");
         if (row == logic::Row{1, 1}) {

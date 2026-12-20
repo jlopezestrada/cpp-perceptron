@@ -20,7 +20,7 @@ If Python 3.8+ is installed, CTest also replays the JSON Lines export using an i
 
 ## Run hosted checks manually
 
-Pushes and pull requests do not start CI. Go to [Actions → CI](https://github.com/jlopezestrada/cpp-perceptron/actions/workflows/ci.yml), choose **Run workflow** and select the branch. The default runs one Linux GCC job. Select **Run all four compiler builds plus formatting and static analysis** for release checks.
+Pushes and pull requests do not start this build workflow. GitHub manages the repository's automatic CodeQL security scans separately. Go to [Actions → CI](https://github.com/jlopezestrada/cpp-perceptron/actions/workflows/ci.yml), choose **Run workflow** and select the branch. The default runs one Linux GCC job. Select **Run all four compiler builds plus formatting and static analysis** for release checks.
 
 ```sh
 gh workflow run ci.yml --ref main
