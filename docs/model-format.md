@@ -36,7 +36,7 @@ auto copy = Perceptron::load(buffer);
 
 Include `<sstream>` for this in-memory example. The caller owns the stream. Loading consumes the entire model, including trailing whitespace. To continue learning, call `copy.train(...)` with new examples and your preferred training mode.
 
-Malformed headers, unsupported versions, missing or surplus weights, non-finite numbers, invalid rates and file I/O failures produce exceptions derived from `std::runtime_error`. The loader checks the declared feature count against the weights it actually reads before constructing a model. See [ModelIO.cpp](../src/ModelIO.cpp) and [the round-trip tests](../tests/SerializationTests.cpp).
+Malformed headers, unsupported versions, missing or surplus weights, non-finite numbers, invalid rates and file I/O failures produce exceptions derived from `std::runtime_error`. A nonzero decimal that underflows to zero is rejected because a lost weight can change a decision at the threshold. Representable subnormal weights and exact zero are valid. The loader checks the declared feature count against the weights it actually reads before constructing a model. See [ModelIO.cpp](../src/ModelIO.cpp) and [the round-trip tests](../tests/SerializationTests.cpp).
 
 ## SMS model files
 

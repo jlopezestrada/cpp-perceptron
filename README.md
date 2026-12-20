@@ -1,6 +1,6 @@
 ![GitHub last commit](https://img.shields.io/github/last-commit/jlopezestrada/cpp-perceptron)
 ![GitHub issues](https://img.shields.io/github/issues/jlopezestrada/cpp-perceptron)
-[![CI](https://github.com/jlopezestrada/cpp-perceptron/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/jlopezestrada/cpp-perceptron/actions/workflows/ci.yml)
+[Manual CI](https://github.com/jlopezestrada/cpp-perceptron/actions/workflows/ci.yml) · [Release notes](CHANGELOG.md) · [Replay data](docs/replay.md)
 
 # C++ Perceptron
 
@@ -12,7 +12,7 @@ Start with input **10**. The first neuron answers “Is either bit on?” with 1
 
 ## Build and try it
 
-You need a C++17 compiler and CMake. The examples use only the standard library. The commands below assume CMake 3.20 or newer for `ctest --test-dir`.
+You need a C++17 compiler and CMake. The examples use only the C++ standard library. If Python 3.8+ is available, CTest also checks the replay with an independent reader. The commands below assume CMake 3.20 or newer for `ctest --test-dir`.
 
 ### Linux and macOS
 
@@ -44,6 +44,10 @@ Choose an experiment with a command-line option. For example, `./build/cpp-perce
 | `--graphs` | Inspect each gate, then compare the A/B plane with the OR/NAND plane. `!` marks an error. `*` marks a cell with multiple observations. |
 | `--svg` | Write just the comparison SVG to standard output. |
 | `--survey` | Train a fresh model on each of the 16 two-input truth tables. Compare XOR and XNOR with their connected solutions. |
+| `--features` | Compare all 16 functions with three choices of input features across all 24 row orders. |
+| `--orders` | See which training orders help Pocket and how fast AND converges. |
+| `--explain xor 11` | Inspect the weighted sum and decision at each gate. Also try `xnor 01`, `half-adder 11` or `full-adder 101`. |
+| `--export` | Write the [version 1 replay](docs/replay.md) as JSON Lines on standard output. |
 | `--half-adder` | Add two bits and check the sum and carry for every pair. |
 | `--full-adder` | Pass a carry-in to a second half adder and trace a worked example. |
 | `--spam` | Compare three English SMS messages and see each feature's contribution to the score. |
@@ -71,6 +75,36 @@ The next sample is `00`. Its score is now 0.001 because of the bias. Only the bi
 3. **Fitted** freezes OR and NAND and trains a fresh output neuron on the four hidden pairs and XOR targets. Both connected versions get 4/4.
 
 We supply the hidden gate labels and choose the connections. The experiment demonstrates how features change separability. It does not use backpropagation to discover hidden features from XOR labels alone.
+
+### Follow a prediction
+
+Try `--explain xor 11`. Which neurons land exactly on their threshold?
+
+| Gate | Input | Bias + weighted inputs | Output |
+| --- | --- | --- | --- |
+| OR | 11 | 0 + 0.001 + 0.001 = 0.002 | 1 |
+| NAND | 11 | 0.003 − 0.002 − 0.001 = 0 | 0 |
+| AND | 10 | −0.002 + 0.002 + 0 = 0 | 0 |
+
+Both NAND and AND score exactly zero, so both output 0. Try changing the input to `10` and follow the same three calculations.
+
+### What gets lost in a hidden layer?
+
+Run `--features`. Each experiment freezes the hidden gates and trains a new output neuron for each truth table. A solution must get all four rows right. All 24 training orders give the same three counts.
+
+| Features available to the output | Functions solved | Can copy A? | Can solve XOR? |
+| --- | ---: | --- | --- |
+| A, B | 14/16 | Yes | No |
+| OR, NAND | 8/16 | No | Yes |
+| A, OR, NAND | 16/16 | Yes | Yes |
+
+Try copying A. Inputs `01` and `10` need different answers. After OR and NAND, both look like `11`. No output weights can recover the difference. A direct connection from A makes the two rows `011` and `111`. [See the four transformed points](docs/perceptron-technical-details.md#why-a-direct-connection-helps) and why they support every labeling.
+
+### What changes with training order?
+
+`--orders` tries all permutations of the same four rows. AND needs 5 to 7 passes. On XOR, standard training ends at 2/4 every time. Pocket reaches 3/4 in six orders. In 18 orders it restores different parameters, sometimes with the same accuracy.
+
+For the `--pocket` example, the last online step scores 2/4. The state saved at epoch 2, sample 3 scores 3/4. Apply the [finish record](docs/replay.md) to see the model that training returns.
 
 ### Add bits with the same gates
 
@@ -123,6 +157,18 @@ From the repository root, regenerate the example after a deliberate change to th
 ```
 
 On Windows, use `cmd /c "build\Release\cpp-perceptron.exe --svg > docs\xor.svg"` to preserve the output encoding. The CLI test checks the committed example against a fresh run.
+
+## Reuse the C++ core
+
+A parent CMake project can add a checkout as a subdirectory. Link `perceptron` for scoring, training and model files, or `logic_gates` for the circuits and experiments. Both propagate the C++17 requirement. The default subproject build needs no CLI, plotting code, SMS assets or test programs.
+
+```cmake
+add_subdirectory(cpp-perceptron)
+add_executable(my_demo main.cpp)
+target_link_libraries(my_demo PRIVATE logic_gates)
+```
+
+For a standalone library build, configure with `-DPERCEPTRON_BUILD_DEMO=OFF -DBUILD_TESTING=OFF`. The plotting API lives in `perceptron_plots` when the demo or tests are enabled. See the [consumer example](tests/consumer/main.cpp).
 
 ## Read the code
 

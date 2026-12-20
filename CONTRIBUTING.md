@@ -16,6 +16,19 @@ ctest --test-dir build -C Release --output-on-failure --no-tests=error
 
 See the [README](README.md#reproduce-the-figure) to regenerate the SVG when you intentionally change the plots.
 
+If Python 3.8+ is installed, CTest also replays the JSON Lines export using an independent reader. The CLI test always compares the export with the committed reference. See [the replay format](docs/replay.md) before changing any fields. The consumer test builds a small separate CMake project from the core files alone.
+
+## Run hosted checks manually
+
+Pushes and pull requests do not start CI. Go to [Actions → CI](https://github.com/jlopezestrada/cpp-perceptron/actions/workflows/ci.yml), choose **Run workflow** and select the branch. The default runs one Linux GCC job. Select **Run all four compiler builds plus formatting and static analysis** for release checks.
+
+```sh
+gh workflow run ci.yml --ref main
+gh workflow run ci.yml --ref main -f full=true
+```
+
+The workflow uses standard hosted runners, read-only repository access and no artifact uploads or cache actions. It cancels an older run of the same profile on the same ref when another one starts.
+
 ## Check the C++ files
 
 CI uses LLVM 18. On Ubuntu 24.04 the package names are `clang-format-18` and `clang-tidy-18`. If your executable names have no version suffix, use `clang-format` and `clang-tidy` after confirming the major version with `--version`.

@@ -44,7 +44,7 @@ Run `cpp-perceptron --trace` to see every AND example. On the first visit to `11
 
 ### Remember the best state with Pocket
 
-The default training mode keeps the last parameters. `TrainingMode::Pocket` counts errors on the whole training set at the start and after each update. It replaces the saved parameters only on a strict improvement, keeping the earliest state on ties. The online updates and stopping criterion are unchanged. The saved model is restored when training finishes.
+The default training mode keeps the last parameters. `TrainingMode::Pocket` counts errors on the whole training set at the start and after each update. It replaces the saved parameters only on a strict improvement, keeping the earliest state on ties. The online updates and stopping criterion are unchanged. The saved model is restored when training finishes. `TrainingResult::finish` contains the returned weights, bias, error count and position. The one-based epoch and sample identify the winning Pocket step. Both are zero when the initial state wins. In standard training they identify the last visited example. `restored` records whether selection changed the final online parameters. The observer still receives one event per example.
 
 Run `cpp-perceptron --pocket`. With sample order `00, 11, 01, 10`, the XOR model briefly scores 3/4 after `01` in the second epoch. The next update loses that solution. Ordinary training finishes with 2/4 after 25 passes, while Pocket keeps 3/4. Checking only at epoch boundaries would miss it. Pocket costs an extra evaluation of every example after each update and still uses a single linear decision boundary.
 
@@ -116,6 +116,25 @@ The annotation `01 + 10` identifies the two original samples at a shared point. 
 
 A separate run fits a new output neuron on the hidden pairs. Keep all four rows, including the duplicate positive point. We supervise the hidden gates separately and then freeze them. This is a different training problem from jointly optimizing every layer using only the final labels.
 
+### Why a direct connection helps
+
+`--features` compares three representations. For each of 16 functions and 24 row orders, a fresh output neuron runs with the same rate and epoch budget. The hidden OR and NAND models stay fixed. The 1,152 fits test the returned parameters on the original four observations.
+
+| Input | OR, NAND | A, OR, NAND |
+| --- | --- | --- |
+| 00 | 01 | 001 |
+| 01 | 11 | 011 |
+| 10 | 11 | 111 |
+| 11 | 10 | 110 |
+
+Only eight truth tables assign the same label to the middle rows. Those eight can use the three distinct hidden points, which form a triangle. Every way of labeling those three vertices admits a linear threshold.
+
+With the direct connection from A, each move down the last column changes a different coordinate. To see why all 16 functions work, choose target scores `s0, s1, s2, s3` of −1 or +1 for the four rows. From `001` to `011` the OR bit turns on, so set its weight to `s1 − s0`. Next A turns on, so give A the weight `s2 − s1`. Finally NAND turns off, so its weight is `s2 − s3`. Choose the bias so the first row scores `s0`. Each row then has the requested score. The trained weights can differ from this constructive solution.
+
+### Inspect a circuit
+
+Pass an optional `logic::GateObserver` to the circuit functions to receive each gate name, input, weights, bias, raw score and output in evaluation order. The CLI uses these same records for `--explain`. XOR visits OR, NAND and AND. A full adder visits four gates in each half adder and one final OR. Circuit inputs must be binary. General `Perceptron` models still accept finite real inputs.
+
 ## Plotting a trained model
 
 For two inputs, `DecisionBoundaryVisualizer::render` draws the terminal grid. It marks the sample's actual prediction error before rounding coordinates to a cell. An error takes precedence when markers overlap. With zero weights the bias gives a constant prediction and there is no separating line.
@@ -125,4 +144,4 @@ DecisionBoundaryVisualizer visualizer;
 visualizer.renderSvg({model, samples, labels}, output);
 ```
 
-`output` can be any `std::ostream`. The SVG renderer clips the positive region to the viewport using the scores at its corners. This handles vertical lines without dividing by the second weight. `renderXorSvg` takes both planes and preserves the original sample identities.
+`output` can be any `std::ostream`. The SVG renderer clips the positive region to the viewport using the scores at its corners. This handles vertical lines without dividing by the second weight. `renderXorSvg` takes both planes and preserves the original sample identities. It requires the complete XOR table, each input once, and the corresponding OR and NAND outputs in the same order.

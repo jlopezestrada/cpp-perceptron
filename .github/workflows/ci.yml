@@ -1,16 +1,36 @@
 name: CI
 
 on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
+  workflow_dispatch:
+    inputs:
+      full:
+        description: Run all four compiler builds plus formatting and static analysis
+        type: boolean
+        default: false
+
+concurrency:
+  group: ci-${{ github.ref }}-${{ inputs.full }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
+  quick:
+    if: ${{ ! inputs.full }}
+    name: Quick check / Ubuntu GCC
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=g++
+      - run: cmake --build build --parallel 2
+      - run: ctest --test-dir build -C Release --output-on-failure --no-tests=error
+
   build-and-test:
+    if: inputs.full
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
@@ -47,6 +67,7 @@ jobs:
         run: ctest --test-dir build -C Release --output-on-failure --no-tests=error
 
   quality:
+    if: inputs.full
     name: C++ formatting and static analysis
     runs-on: ubuntu-24.04
     timeout-minutes: 10
