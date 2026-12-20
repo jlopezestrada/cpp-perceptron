@@ -21,6 +21,9 @@ constexpr Command commands[] = {
     {"--trace", "Inspect every update while learning AND.", demo::printTrace},
     {"--pocket", "Compare final and best weights on XOR.", demo::printPocket},
     {"--survey", "Test all 16 two-input Boolean functions.", demo::printSurvey},
+    {"--features", "Compare three ways to wire the 16 functions.", demo::printFeatures},
+    {"--orders", "Try every training order for AND and XOR.", demo::printOrders},
+    {"--export", "Write versioned AND, Pocket and XOR replay data as JSON Lines.", demo::exportReplay},
     {"--half-adder", "Add A and B with XOR and AND.", demo::printHalfAdder},
     {"--full-adder", "Include a carry-in using two half adders.", demo::printFullAdder}};
 
@@ -29,7 +32,8 @@ void usage(std::string_view executable, std::ostream& out) {
     for (const auto& command : commands) {
         out << "  " << std::left << std::setw(14) << command.flag << command.help << '\n';
     }
-    out << "  --spam [--model FILE] [TEXT|-]  Explain an SMS prediction or show examples.\n"
+    out << "  --explain CIRCUIT BITS          Trace xor, xnor, half-adder or full-adder.\n"
+        << "  --spam [--model FILE] [TEXT|-]  Explain an SMS prediction or show examples.\n"
         << "  --spam-train DATA MODEL         Train on labeled TSV data and save the classifier.\n"
         << "  --help        Show this help message.\n";
 }
@@ -43,6 +47,13 @@ int main(int argc, char* argv[]) {
             return 0;
         }
         const std::string_view option = argv[1];
+        if (option == "--explain") {
+            if (argc != 4) {
+                throw std::invalid_argument("Use --explain CIRCUIT BITS (for example --explain xor 11)");
+            }
+            demo::explain(std::cout, argv[2], argv[3]);
+            return 0;
+        }
         if (option == "--spam") {
             int next = 2;
             const char* path = nullptr;

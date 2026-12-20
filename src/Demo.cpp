@@ -7,6 +7,7 @@
 #include <iomanip>
 #include <map>
 #include <ostream>
+#include <stdexcept>
 #include <string>
 
 namespace demo {
@@ -143,7 +144,17 @@ void printPocket(std::ostream& out) {
         out << input[0] << input[1] << " |   " << target << "    |   " << finalValue << "   |   " << bestValue
             << '\n';
     }
+    const auto& finish = demo.training.finish;
     out << "Final: " << standard << "/4 correct\nPocket: " << pocket << "/4 correct\n"
+        << "Selected state: ";
+    if (finish.epoch == 0) {
+        out << "initial parameters\n";
+    } else {
+        out << "epoch " << finish.epoch << ", sample " << finish.sample << '\n';
+    }
+    out << "Last online weights: (" << demo.standard.getWeights()[0] << ", " << demo.standard.getWeights()[1]
+        << "), bias " << demo.standard.getBias() << "\nReturned weights: (" << finish.weights[0] << ", "
+        << finish.weights[1] << "), bias " << finish.bias << '\n'
         << "A good state can disappear before an epoch ends. Pocket still uses one line.\n";
 }
 
@@ -167,6 +178,83 @@ void printSurvey(std::ostream& out) {
         << " tables in this run.\n"
         << "XOR and XNOR put each class on a different diagonal. No line can separate them.\n"
         << "Feed OR and NAND to AND for XOR, or to NAND for XNOR.\n";
+}
+
+void printFeatures(std::ostream& out) {
+    const logic::Gates gates;
+    const auto trials = logic::compareFeatures(gates);
+    out << "How often did a fresh output neuron get all four rows right?\n"
+        << "Each cell counts successful training orders out of 24. OR and NAND stay frozen.\n\n"
+        << "Function    | Target | A, B | OR, NAND | A, OR, NAND\n";
+    std::size_t raw = 0;
+    std::size_t hidden = 0;
+    std::size_t direct = 0;
+    for (const auto& trial : trials) {
+        out << std::left << std::setw(11) << trial.name << " |  " << bits(trial.targets) << "  | "
+            << std::right << std::setw(4) << trial.raw << " | " << std::setw(8) << trial.hidden << " | "
+            << std::setw(11) << trial.withA << '\n';
+        raw += trial.raw == 24;
+        hidden += trial.hidden == 24;
+        direct += trial.withA == 24;
+    }
+    out << "\nFunctions solved in every order\n"
+        << "A, B: " << raw << "/16    OR, NAND: " << hidden << "/16    A, OR, NAND: " << direct << "/16\n\n"
+        << "Try copying A. Inputs 01 and 10 need different answers, 0 and 1.\n"
+        << "Both become 11 after OR and NAND. That helps XOR but loses A.\n"
+        << "Passing A directly to the output gives 011 and 111. They are distinct again.\n";
+}
+
+void printOrders(std::ostream& out) {
+    const auto trials = logic::compareOrders();
+    out << "Same four rows, different order. Every run starts at zero.\n"
+        << "Order       | AND passes | XOR final | XOR Pocket | Restored weights\n";
+    std::size_t improved = 0;
+    std::size_t restored = 0;
+    for (const auto& trial : trials) {
+        for (auto index : trial.order) {
+            out << bits(logic::inputs[index]) << ' ';
+        }
+        out << "| " << std::setw(10) << trial.andEpochs << " | " << std::setw(7) << trial.standardCorrect
+            << "/4 | " << std::setw(8) << trial.pocketCorrect << "/4 | " << (trial.restored ? "yes" : "no")
+            << '\n';
+        improved += trial.pocketCorrect > trial.standardCorrect;
+        restored += trial.restored;
+    }
+    out << "\nPocket improved accuracy in " << improved << '/' << trials.size()
+        << " orders and changed the final parameters in " << restored << '/' << trials.size() << ".\n"
+        << "Tied models can have different weights. Pocket keeps the earliest winner.\n";
+}
+
+void explain(std::ostream& out, std::string_view circuit, std::string_view input) {
+    if (circuit != "xor" && circuit != "xnor" && circuit != "half-adder" && circuit != "full-adder") {
+        throw std::invalid_argument("Choose xor, xnor, half-adder or full-adder");
+    }
+    const bool full = circuit == "full-adder";
+    if (input.size() != (full ? 3U : 2U) || input.find_first_not_of("01") != std::string_view::npos) {
+        throw std::invalid_argument(full ? "Expected three bits (A, B, carry-in)"
+                                         : "Expected two bits (A, B)");
+    }
+    const logic::Row pair{static_cast<double>(input[0] - '0'), static_cast<double>(input[1] - '0')};
+    const logic::Gates gates;
+    out << circuit << " | input " << input << " | output 1 only when score > 0\n"
+        << "Gate  Inputs   Bias + weighted inputs = score -> output\n";
+    const auto trace = [&](const logic::GateDecision& gate) {
+        out << std::left << std::setw(6) << gate.gate << bits(gate.inputs) << "       " << gate.bias;
+        for (std::size_t i = 0; i < gate.inputs.size(); ++i) {
+            out << " + (" << gate.weights[i] << " * " << gate.inputs[i] << ')';
+        }
+        out << " = " << gate.score << " -> " << gate.output << '\n';
+    };
+    if (circuit == "xor" || circuit == "xnor") {
+        const auto result = circuit == "xor" ? gates.predictXor(pair, trace) : gates.predictXnor(pair, trace);
+        out << "Result: " << result << '\n';
+    } else if (full) {
+        const auto result = gates.fullAdder(pair[0], pair[1], input[2] - '0', trace);
+        out << "Carry-out and sum: " << result.carryOut << result.sum << '\n';
+    } else {
+        const auto result = gates.halfAdder(pair[0], pair[1], trace);
+        out << "Carry and sum: " << result.carry << result.sum << '\n';
+    }
 }
 
 void printHalfAdder(std::ostream& out) {
