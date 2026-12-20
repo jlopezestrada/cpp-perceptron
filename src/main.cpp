@@ -4,12 +4,14 @@
 #include <cstddef>
 #include <exception>
 #include <iostream>
+#include <map>
 #include <string>
 
 namespace {
 void usage(const std::string& executable, std::ostream& out) {
-    out << "Usage: " << executable << " [--graphs|--trace|--pocket|--help]\n\n"
-        << "  --graphs  Show decision boundaries for AND, OR, NAND and NOR.\n"
+    out << "Usage: " << executable << " [--graphs|--svg|--trace|--pocket|--help]\n\n"
+        << "  --graphs  Plot the gates and compare both XOR feature spaces.\n"
+        << "  --svg     Write the two XOR plots as one SVG to standard output.\n"
         << "  --trace   Inspect every update while learning AND.\n"
         << "  --pocket  Compare final and best weights on XOR.\n"
         << "  --help    Show this help message.\n";
@@ -117,6 +119,34 @@ void printXor(const logic::Gates& gates, const logic::XorExperiment& demo) {
               << "See docs/perceptron-technical-details.md for the proof.\n";
 }
 
+void printXorGraphs(const logic::Gates& gates, const logic::XorExperiment& demo) {
+    const DecisionBoundaryVisualizer visualizer;
+    std::cout << "\nXOR in input space (x = A, y = B)\n";
+    visualizer.render(demo.single.model, logic::inputs, demo.single.targets, std::cout);
+    std::cout << "\nXOR in hidden space (x = OR, y = NAND)\n";
+    visualizer.render(gates.andGate.model, demo.hiddenInputs, demo.single.targets, std::cout);
+
+    // Group exact coordinates independently of the resolution of the plot.
+    std::map<logic::Row, logic::Samples> sources;
+    for (std::size_t i = 0; i < logic::inputs.size(); ++i) {
+        sources[demo.hiddenInputs[i]].push_back(logic::inputs[i]);
+    }
+    for (const auto& entry : sources) {
+        std::cout << "Hidden " << entry.first[0] << entry.first[1] << " <-";
+        for (const auto& input : entry.second) {
+            std::cout << ' ' << input[0] << input[1];
+        }
+        std::cout << " (" << entry.second.size() << ")\n";
+    }
+}
+
+void printSvg() {
+    const logic::Gates gates;
+    const logic::XorExperiment demo(gates);
+    DecisionBoundaryVisualizer{}.renderXorSvg({demo.single.model, logic::inputs, demo.single.targets},
+                                               {gates.andGate.model, demo.hiddenInputs, demo.single.targets}, std::cout);
+}
+
 void runDemo(bool graphs) {
     const logic::Gates gates;
     std::cout << "C++ Perceptron - Logic Gate Demo\n";
@@ -124,7 +154,11 @@ void runDemo(bool graphs) {
     printGate(gates.orGate, graphs);
     printGate(gates.nandGate, graphs);
     printGate(gates.norGate, graphs);
-    printXor(gates, logic::XorExperiment(gates));
+    const logic::XorExperiment demo(gates);
+    printXor(gates, demo);
+    if (graphs) {
+        printXorGraphs(gates, demo);
+    }
 }
 } // namespace
 
@@ -136,6 +170,9 @@ int main(int argc, char* argv[]) {
             std::cerr << "Invalid argument count.\n";
         } else if (option == "--help") {
             usage(executable, std::cout);
+            return 0;
+        } else if (option == "--svg") {
+            printSvg();
             return 0;
         } else if (option == "--trace") {
             printTrace();

@@ -100,9 +100,23 @@ Adding the two negative conditions gives:
 
 Both cannot be true at the same time, so one perceptron cannot represent XOR.
 
-## What This Project Demonstrates
+## From two inputs to two hidden features
 
-- How a perceptron makes binary predictions.
-- How weights and bias change during training.
-- How simple linearly separable logic gates can be learned.
-- Why XOR requires a more expressive model, such as a multilayer neural network.
+The circuit in [LogicGates.cpp](../src/LogicGates.cpp) trains three gates on their own labels. It evaluates `AND(OR(A, B), NAND(A, B))` using the three learned models. Look at `01` and `10`. In the first plane they occupy opposite corners. Both become `11` in the second plane. The negatives become `01` and `10`.
+
+![The red rings mark two single-unit mistakes. The hidden OR and NAND activations let AND classify all four inputs correctly.](xor.svg)
+
+The annotation `01 + 10` identifies the two original samples at a shared point. It denotes two observations, not arithmetic. The AND neuron in this run has weights `(0.002, 0.001)` and bias `-0.002`. At hidden point `10` its score is exactly zero and the result is 0. At `11` the score is 0.001 and the result is 1.
+
+A separate run fits a new output neuron on the hidden pairs. Keep all four rows, including the duplicate positive point. We supervise the hidden gates separately and then freeze them. This is a different training problem from jointly optimizing every layer using only the final labels.
+
+## Plotting a trained model
+
+For two inputs, `DecisionBoundaryVisualizer::render` draws the terminal grid. It marks the sample's actual prediction error before rounding coordinates to a cell. An error takes precedence when markers overlap. With zero weights the bias gives a constant prediction and there is no separating line.
+
+```cpp
+DecisionBoundaryVisualizer visualizer;
+visualizer.renderSvg({model, samples, labels}, output);
+```
+
+`output` can be any `std::ostream`. The SVG renderer clips the positive region to the viewport using the scores at its corners. This handles vertical lines without dividing by the second weight. `renderXorSvg` takes both planes and preserves the original sample identities.

@@ -244,7 +244,7 @@ void rendersDecisionBoundaryPlot() {
     expect(rowsContain(plotRows, '#'), "plot rows should include boundary markers");
     expect(rowsContain(plotRows, '0'), "plot rows should include class 0 sample markers");
     expect(rowsContain(plotRows, '1'), "plot rows should include class 1 sample markers");
-    expect(plot.find("Legend: . class 0, + class 1, # boundary, 0/1 samples") != std::string::npos,
+    expect(plot.find("Legend: . class 0, + class 1, # boundary, 0/1 correct targets, ! error, * shared cell") != std::string::npos,
            "plot should include legend");
 }
 
@@ -355,13 +355,69 @@ void rejectsInvalidVisualizationSamples() {
                           "reject non-binary visualization label");
 }
 
-void rejectsUntrainedFlatDecisionBoundary() {
-    Perceptron perceptron(2, 0.001);
+void rendersConstantModels() {
     DecisionBoundaryVisualizer visualizer;
-    std::ostringstream output;
+    for (double target : {0.0, 1.0}) {
+        Perceptron model(2, 1.0);
+        std::ostringstream initial;
+        visualizer.render(model, {}, {}, initial);
+        expect(initial.str().find("Constant class 0") != std::string::npos, "zero scores are class zero");
+        const std::vector<double> labels(4, target);
+        model.train(binaryLogicInputs(), labels, 10);
+        std::ostringstream output;
+        visualizer.render(model, binaryLogicInputs(), labels, output);
+        const auto rows = plotRowsBeforeLegend(output.str());
+        expect(rowsContain(rows, target == 1 ? '+' : '.'), "wrong constant region");
+        expect(!rowsContain(rows, '#') && !rowsContain(rows, '!'), "flat model has no line or errors");
+        std::ostringstream svg;
+        visualizer.renderSvg({model, binaryLogicInputs(), labels}, svg);
+        expect(svg.str().find("<line class=\"boundary\"") == std::string::npos, "constant SVG has no line");
+        expect((svg.str().find("<polygon") != std::string::npos) == (target == 1), "wrong constant SVG fill");
+    }
+}
 
-    expectInvalidArgument([&] { visualizer.render(perceptron, {{0, 0}}, {0}, output); },
-                          "reject zero learned feature weights");
+void marksActualErrorsAndPreservesCollisions() {
+    const auto& inputs = binaryLogicInputs();
+    const std::vector<double> targets{0, 1, 1, 0};
+    Perceptron model(2, 0.001);
+    model.train(inputs, targets, 25);
+    DecisionBoundaryVisualizer plot({0, 1, 0, 1, 5, 3});
+    std::ostringstream output;
+    plot.render(model, inputs, targets, output);
+    const auto rows = plotRowsBeforeLegend(output.str());
+    expect(rows.size() == 3 && rows[0] == "1+++0" && rows[2] == "!+++!", "wrong corners on a 5 by 3 plot");
+    expect(output.str().find("! (1, 0) target 1, predicted 0") != std::string::npos, "explain the error");
+    std::ostringstream close;
+    plot.render(model, {{0.99, 0}}, {1}, close);
+    expect(plotRowsBeforeLegend(close.str())[2][4] == '1', "use sample prediction before rounding to x=1");
+    std::ostringstream shared;
+    plot.render(model, {{1, 0}, {0.99, 0}, {0, 1}, {0, 1}}, {1, 1, 1, 1}, shared);
+    const auto cells = plotRowsBeforeLegend(shared.str());
+    expect(cells[2][4] == '!' && cells[0][0] == '*', "mark duplicates and keep earlier errors visible");
+}
+
+void rendersDeterministicSvg() {
+    const auto& inputs = binaryLogicInputs();
+    const std::vector<double> targets{0, 1, 1, 0};
+    Perceptron model(2, 0.001);
+    model.train(inputs, targets, 25);
+    DecisionBoundaryVisualizer plot;
+    std::ostringstream first;
+    std::ostringstream second;
+    plot.renderSvg({model, inputs, targets}, first);
+    plot.renderSvg({model, inputs, targets}, second);
+    const auto svg = first.str();
+    expect(svg == second.str() && svg.find("<svg ") == 0 && svg.find("</svg>") != std::string::npos,
+           "expected a repeatable SVG document");
+    expect(svg.find("translate(162.000 342.000)") != std::string::npos, "project input 00");
+    expect(svg.find("<line class=\"boundary\" x1=\"378.000\" y1=\"396.000\" x2=\"378.000\" y2=\"72.000\"") !=
+               std::string::npos, "expected vertical separator at x=1");
+    expect(svg.find("class=\"miss\"") != std::string::npos && svg.find("2/4 correct") != std::string::npos,
+           "show errors and accuracy in SVG");
+    expectInvalidArgument([&] { plot.renderSvg({Perceptron(3, 1), inputs, targets}, first); }, "SVG input width");
+    expectInvalidArgument([&] { DecisionBoundaryVisualizer({1, 1, 0, 1, 5, 3}).renderSvg({model, inputs, targets}, first); },
+                          "SVG invalid bounds");
+    expectInvalidArgument([&] { plot.renderSvg({model, inputs, {0, 1}}, first); }, "SVG label count");
 }
 }
 
@@ -381,7 +437,9 @@ int main() {
         rejectsNonTwoFeaturePerceptronForVisualization();
         rejectsInvalidVisualizationOptions();
         rejectsInvalidVisualizationSamples();
-        rejectsUntrainedFlatDecisionBoundary();
+        rendersConstantModels();
+        marksActualErrorsAndPreservesCollisions();
+        rendersDeterministicSvg();
     } catch (const std::exception& exception) {
         std::cerr << "Test failed: " << exception.what() << '\n';
         return 1;

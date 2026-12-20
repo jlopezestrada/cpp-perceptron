@@ -16,6 +16,12 @@ struct DecisionBoundaryOptions {
     std::size_t height = 21;
 };
 
+struct DecisionPlot {
+    const Perceptron& model;
+    const std::vector<std::vector<double>>& samples;
+    const std::vector<double>& labels;
+};
+
 class DecisionBoundaryVisualizer {
 public:
     explicit DecisionBoundaryVisualizer(DecisionBoundaryOptions options = {});
@@ -25,7 +31,11 @@ public:
                 const std::vector<double>& labels,
                 std::ostream& output) const;
 
+    void renderSvg(const DecisionPlot& plot, std::ostream& output) const;
+    void renderXorSvg(const DecisionPlot& original, const DecisionPlot& hidden, std::ostream& output) const;
+
 private:
+    void validate(const DecisionPlot& plot) const;
     DecisionBoundaryOptions options;
 };
 

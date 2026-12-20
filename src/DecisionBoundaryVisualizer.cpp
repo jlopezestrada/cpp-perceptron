@@ -1,5 +1,6 @@
 #include "DecisionBoundaryVisualizer.h"
 
+#include <algorithm>
 #include <cmath>
 #include <ostream>
 #include <stdexcept>
@@ -42,78 +43,87 @@ void validateSamples(const std::vector<std::vector<double>>& samples, const std:
     }
 }
 
-std::size_t nearestColumn(double x, const DecisionBoundaryOptions& options, double xStep) {
-    const double column = std::round((x - options.xMin) / xStep);
-    return static_cast<std::size_t>(column);
+std::size_t nearestCell(double value, double minimum, double step, std::size_t count) {
+    const auto index = static_cast<std::size_t>(std::round((value - minimum) / step));
+    return std::min(index, count - 1);
 }
-
-std::size_t nearestRowFromBottom(double y, const DecisionBoundaryOptions& options, double yStep) {
-    const double row = std::round((y - options.yMin) / yStep);
-    return static_cast<std::size_t>(row);
-}
-}
+} // namespace
 
 DecisionBoundaryVisualizer::DecisionBoundaryVisualizer(DecisionBoundaryOptions options)
     : options(options) {
 }
 
-void DecisionBoundaryVisualizer::render(const Perceptron& perceptron,
-                                        const std::vector<std::vector<double>>& samples,
-                                        const std::vector<double>& labels,
-                                        std::ostream& output) const {
+void DecisionBoundaryVisualizer::validate(const DecisionPlot& plot) const {
     validateOptions(options);
-    validateSamples(samples, labels);
-
-    const std::vector<double>& weights = perceptron.getWeights();
+    validateSamples(plot.samples, plot.labels);
+    const auto& weights = plot.model.getWeights();
     if (weights.size() != 2) {
         throw std::invalid_argument("decision boundary visualization requires a two-feature perceptron");
     }
-
-    if (!std::isfinite(weights[0]) || !std::isfinite(weights[1]) || !std::isfinite(perceptron.getBias())) {
-        throw std::invalid_argument("decision boundary weights and bias must be finite");
-    }
-
-    if (weights[0] == 0.0 && weights[1] == 0.0) {
-        throw std::invalid_argument("decision boundary cannot be drawn when both feature weights are zero");
-    }
-
     const double xStep = (options.xMax - options.xMin) / static_cast<double>(options.width - 1);
     const double yStep = (options.yMax - options.yMin) / static_cast<double>(options.height - 1);
-    const double boundaryThreshold = 0.5 * (std::abs(weights[0]) * xStep + std::abs(weights[1]) * yStep);
+    if (!std::isfinite(xStep) || !std::isfinite(yStep) || xStep <= 0.0 || yStep <= 0.0) {
+        throw std::invalid_argument("decision boundary steps must be positive and finite");
+    }
+}
+
+void DecisionBoundaryVisualizer::render(const Perceptron& model,
+                                        const std::vector<std::vector<double>>& samples,
+                                        const std::vector<double>& labels,
+                                        std::ostream& output) const {
+    validate({model, samples, labels});
+    const auto& weights = model.getWeights();
+    const bool constant = weights[0] == 0.0 && weights[1] == 0.0;
+    const double xStep = (options.xMax - options.xMin) / static_cast<double>(options.width - 1);
+    const double yStep = (options.yMax - options.yMin) / static_cast<double>(options.height - 1);
+    const double threshold = 0.5 * (std::abs(weights[0]) * xStep + std::abs(weights[1]) * yStep);
 
     std::vector<std::string> grid(options.height, std::string(options.width, '.'));
-
-    for (std::size_t row = 0; row < options.height; row++) {
+    for (std::size_t row = 0; row < options.height; ++row) {
         const double y = options.yMax - static_cast<double>(row) * yStep;
-
-        for (std::size_t column = 0; column < options.width; column++) {
+        for (std::size_t column = 0; column < options.width; ++column) {
             const double x = options.xMin + static_cast<double>(column) * xStep;
-            const double boundaryValue = perceptron.decisionFunction({x, y});
-            char marker = boundaryValue > 0.0 ? '+' : '.';
-            if (std::abs(boundaryValue) <= boundaryThreshold) {
+            const double score = model.decisionFunction({x, y});
+            char marker = score > 0.0 ? '+' : '.';
+            if (!constant && std::abs(score) <= threshold) {
                 marker = '#';
             }
-
             grid[row][column] = marker;
         }
     }
 
-    for (std::size_t i = 0; i < samples.size(); i++) {
+    std::vector<std::size_t> misses;
+    for (std::size_t i = 0; i < samples.size(); ++i) {
         const double x = samples[i][0];
         const double y = samples[i][1];
         if (x < options.xMin || x > options.xMax || y < options.yMin || y > options.yMax) {
             continue;
         }
 
-        const std::size_t column = nearestColumn(x, options, xStep);
-        const std::size_t rowFromBottom = nearestRowFromBottom(y, options, yStep);
-        const std::size_t row = options.height - 1 - rowFromBottom;
-        grid[row][column] = labels[i] == 1.0 ? '1' : '0';
+        const std::size_t column = nearestCell(x, options.xMin, xStep, options.width);
+        const std::size_t row = options.height - 1 - nearestCell(y, options.yMin, yStep, options.height);
+        auto& cell = grid[row][column];
+        // Evaluate the actual sample, even when its nearest cell is on the other side.
+        if (model.predict(samples[i]) != labels[i]) {
+            misses.push_back(i);
+            cell = '!';
+        } else if (cell == '0' || cell == '1') {
+            cell = '*';
+        } else if (cell != '!' && cell != '*') {
+            cell = labels[i] == 1.0 ? '1' : '0';
+        }
     }
-
-    for (const std::string& row : grid) {
+    for (const auto& row : grid) {
         output << row << '\n';
     }
-
-    output << "Legend: . class 0, + class 1, # boundary, 0/1 samples\n";
+    output << "Legend: . class 0, + class 1, # boundary, 0/1 correct targets, ! error, * shared cell\n"
+           << "x increases right [" << options.xMin << ", " << options.xMax << "], y increases up ["
+           << options.yMin << ", " << options.yMax << "]\n";
+    if (constant) {
+        output << "Constant class " << model.predict({0, 0}) << " (no separating line)\n";
+    }
+    for (auto i : misses) {
+        output << "! (" << samples[i][0] << ", " << samples[i][1] << ") target " << labels[i]
+               << ", predicted " << model.predict(samples[i]) << '\n';
+    }
 }

@@ -3,34 +3,83 @@
 [![CI](https://github.com/jlopezestrada/cpp-perceptron/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/jlopezestrada/cpp-perceptron/actions/workflows/ci.yml)
 
 # C++ Perceptron
-C++ Perceptron (*cpp-perceptron*) is a small educational implementation of a binary perceptron in C++. The included demo trains models for linearly separable logic gates (`AND`, `OR`, `NAND`, and `NOR`) and explains why `XOR` cannot be learned by a single perceptron.
 
-## Perceptron
-The perceptron was one of the earliest types of artificial neural networks and was developed in the 1950s. It can be used for binary classification tasks where the input data is linearly separable. With the advent of more advanced neural network architectures, the perceptron has been largely superseded, but it remains an important building block in neural network development.
+Can three perceptrons solve a problem that one cannot? Train them on logic gates, follow each weight update and see what changes when one neuron's output becomes another neuron's input.
 
-<p align="center"><img src="https://upload.wikimedia.org/wikipedia/commons/8/8c/Perceptron_moj.png" width="500px"></p>
+![A single perceptron gets two XOR rows wrong. After OR and NAND, the two positive inputs share a point and AND separates all four observations.](docs/xor.svg)
 
-## Documentation
-- [Historical background of the perceptron](docs/perceptron-history.md)
-- [Technical details of the perceptron](docs/perceptron-technical-details.md)
+Start with input **10**. The first neuron answers “Is either bit on?” with 1. The second answers “Is at least one bit off?” with 1. AND receives **11** and returns 1. Now try **01**. It reaches the same hidden point. The labels beside the markers in both plots identify the *original* inputs.
 
-## Build
-This project uses CMake and requires a C++17 compiler.
+## Build and try it
 
-```bash
-cmake -S . -B build
-cmake --build build
-```
+You need a C++17 compiler and CMake. The examples use only the standard library. The commands below assume CMake 3.20 or newer for `ctest --test-dir`.
 
-## Run
-```bash
+### Linux and macOS
+
+```sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --parallel
 ./build/cpp-perceptron
-```
-
-## Test
-```bash
 ctest --test-dir build --output-on-failure
 ```
 
-# License
-![GitHub](https://img.shields.io/github/license/jlopezestrada/cpp-perceptron)
+### Windows with Visual Studio and PowerShell
+
+```powershell
+cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+cmake --build build --config Release
+.\build\Release\cpp-perceptron.exe
+ctest --test-dir build -C Release --output-on-failure
+```
+
+## Five experiments
+
+Run the executable with one option at a time. For example, `./build/cpp-perceptron --trace` prints the AND training sequence.
+
+| Run | What to look for |
+| --- | --- |
+| No arguments | AND, OR, NAND and NOR learn their truth tables. Compare three ways to predict XOR on the same four inputs. |
+| `--trace` | Watch AND make ten updates. Its first mistake-free pass is epoch six. |
+| `--pocket` | Reorder the XOR samples and keep the best weights seen during training. A 3/4 solution disappears before the epoch ends. |
+| `--graphs` | Inspect each gate, then compare the A/B plane with the OR/NAND plane. `!` marks an error. `*` marks a cell with multiple observations. |
+| `--svg` | Write just the comparison SVG to standard output. |
+| `--help` | List the available options. |
+
+### Follow one update
+
+All weights and the bias start at zero. The first AND pass reaches input `11` with a score of zero. The threshold is strictly positive, so the prediction is 0. The target is 1 and the error is `1 - 0 = 1`. At learning rate 0.001, both weights and the bias increase to 0.001.
+
+The next sample is `00`. Its score is now 0.001 because of the bias. Only the bias changes on this mistake. Can you predict the new score for `01` before reading the next trace row?
+
+### Compare the three XOR runs
+
+| A B | Target | Single | OR | NAND | Connected AND | Fitted output |
+| --- | --- | --- | --- | --- | --- | --- |
+| 00 | 0 | 1 | 0 | 1 | 0 | 0 |
+| 01 | 1 | 1 | 1 | 1 | 1 | 1 |
+| 10 | 1 | 0 | 1 | 1 | 1 | 1 |
+| 11 | 0 | 0 | 1 | 0 | 0 | 0 |
+
+1. **Single** trains directly on A and B. After 25 passes in this order it gets 2/4. The [geometric proof](docs/perceptron-technical-details.md#linear-separability) explains why more passes cannot produce 4/4.
+2. **Connected** trains OR, NAND and AND individually on their own truth tables. The wiring sends OR and NAND outputs into AND.
+3. **Fitted** freezes OR and NAND and trains a fresh output neuron on the four hidden pairs and XOR targets. Both connected versions get 4/4.
+
+We supply the hidden gate labels and choose the connections. The experiment demonstrates how features change separability. It does not use backpropagation to discover hidden features from XOR labels alone.
+
+## Reproduce the figure
+
+From the repository root, regenerate the example after a deliberate change to the diagram or training settings.
+
+```sh
+./build/cpp-perceptron --svg > docs/xor.svg
+```
+
+On Windows, use `cmd /c "build\Release\cpp-perceptron.exe --svg > docs\xor.svg"` to preserve the output encoding. The CLI test checks the committed example against a fresh run.
+
+## Read the code
+
+- [Perceptron](src/Perceptron.cpp) implements scoring, updates, early stopping, tracing and Pocket.
+- [Logic gates](src/LogicGates.cpp) shows how the models connect. [Circuit tests](tests/CircuitTests.cpp) check the results.
+- [Technical details](docs/perceptron-technical-details.md) explains the math and [historical background](docs/perceptron-history.md) gives context.
+
+[MIT license](LICENSE)
