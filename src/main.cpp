@@ -3,18 +3,22 @@
 
 #include <cstddef>
 #include <exception>
+#include <iomanip>
 #include <iostream>
 #include <map>
 #include <string>
 
 namespace {
 void usage(const std::string& executable, std::ostream& out) {
-    out << "Usage: " << executable << " [--graphs|--svg|--trace|--pocket|--help]\n\n"
-        << "  --graphs  Plot the gates and compare both XOR feature spaces.\n"
-        << "  --svg     Write the two XOR plots as one SVG to standard output.\n"
-        << "  --trace   Inspect every update while learning AND.\n"
-        << "  --pocket  Compare final and best weights on XOR.\n"
-        << "  --help    Show this help message.\n";
+    out << "Usage: " << executable << " [option]\n\n"
+        << "  --graphs      Plot the gates and compare both XOR feature spaces.\n"
+        << "  --svg         Write the two XOR plots as one SVG to standard output.\n"
+        << "  --trace       Inspect every update while learning AND.\n"
+        << "  --pocket      Compare final and best weights on XOR.\n"
+        << "  --survey      Test all 16 two-input Boolean functions.\n"
+        << "  --half-adder  Add A and B with XOR and AND.\n"
+        << "  --full-adder  Include a carry-in using two half adders.\n"
+        << "  --help        Show this help message.\n";
 }
 
 void printTraining(const TrainingResult& training) {
@@ -64,6 +68,67 @@ void printPocket() {
     }
     std::cout << "Final: " << standard << "/4 correct\nPocket: " << pocket << "/4 correct\n"
               << "A good state can disappear before an epoch ends. Pocket still uses one line.\n";
+}
+
+std::string bits(const logic::Row& values) {
+    std::string result;
+    for (double value : values) {
+        result += value == 1 ? '1' : '0';
+    }
+    return result;
+}
+
+void printSurvey() {
+    const logic::Gates gates;
+    std::cout << "Input order: 00, 01, 10, 11\n"
+              << "Function    | Target | Single | Correct | Connected\n";
+    std::size_t learned = 0;
+    for (std::size_t mask = 0; mask < logic::booleanFunctionCount; ++mask) {
+        const auto trial = logic::runBooleanTrial(mask, gates);
+        std::size_t correct = 0;
+        for (std::size_t i = 0; i < trial.targets.size(); ++i) {
+            correct += trial.predictions[i] == trial.targets[i];
+        }
+        learned += correct == trial.targets.size();
+        std::cout << std::left << std::setw(11) << trial.name << " |  " << bits(trial.targets) << "  |  "
+                  << bits(trial.predictions) << "  |   " << correct << "/4   | "
+                  << (trial.connected.empty() ? "-" : bits(trial.connected)) << '\n';
+    }
+    std::cout << "\nOne perceptron learned " << learned << '/' << logic::booleanFunctionCount
+              << " tables in this run.\n"
+              << "XOR and XNOR put each class on a different diagonal. No line can separate them.\n"
+              << "Feed OR and NAND to AND for XOR, or to NAND for XNOR.\n";
+}
+
+void printHalfAdder() {
+    const logic::Gates gates;
+    std::cout << "Half adder | XOR gives the sum bit and AND gives the carry bit.\n"
+              << "A B | Sum | Carry | Binary (carry, sum)\n";
+    for (const auto& pair : logic::inputs) {
+        const auto result = gates.halfAdder(pair[0], pair[1]);
+        std::cout << pair[0] << ' ' << pair[1] << " |  " << result.sum << "  |   " << result.carry
+                  << "   | " << result.carry << result.sum << '\n';
+    }
+}
+
+void printFullAdder() {
+    const logic::Gates gates;
+    std::cout << "Full adder | Two half adders followed by OR.\n"
+              << "A B | Carry-in | Sum | Carry-out | Binary (carry, sum)\n";
+    for (const auto& pair : logic::inputs) {
+        for (double carryIn : {0.0, 1.0}) {
+            const auto result = gates.fullAdder(pair[0], pair[1], carryIn);
+            std::cout << pair[0] << ' ' << pair[1] << " |    " << carryIn << "     |  " << result.sum
+                      << "  |     " << result.carryOut << "     | " << result.carryOut << result.sum << '\n';
+        }
+    }
+
+    const auto example = gates.fullAdder(1, 0, 1);
+    std::cout << "\nWorked example with A=1, B=0 and carry-in=1\n"
+              << "Half adder 1 (1, 0) -> partial sum " << example.partialSum << ", carry " << example.firstCarry
+              << "\nHalf adder 2 (" << example.partialSum << ", 1) -> sum " << example.sum << ", carry "
+              << example.secondCarry << "\nOR(" << example.firstCarry << ", " << example.secondCarry
+              << ") -> carry-out " << example.carryOut << "\nBinary result: " << example.carryOut << example.sum << '\n';
 }
 
 void printGate(const logic::Gate& gate, bool plot) {
@@ -173,6 +238,15 @@ int main(int argc, char* argv[]) {
             return 0;
         } else if (option == "--svg") {
             printSvg();
+            return 0;
+        } else if (option == "--survey") {
+            printSurvey();
+            return 0;
+        } else if (option == "--half-adder") {
+            printHalfAdder();
+            return 0;
+        } else if (option == "--full-adder") {
+            printFullAdder();
             return 0;
         } else if (option == "--trace") {
             printTrace();

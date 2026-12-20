@@ -3,6 +3,7 @@
 
 #include "Perceptron.h"
 
+#include <cstddef>
 #include <vector>
 
 namespace logic {
@@ -27,6 +28,19 @@ struct Gate {
     Gate(const char* name, const char* description, Row targets, const StepObserver& observer = {});
 };
 
+struct AdderResult {
+    double sum;
+    double carry;
+};
+
+struct FullAdderResult {
+    double sum;
+    double carryOut;
+    double partialSum;
+    double firstCarry;
+    double secondCarry;
+};
+
 // Train once on each gate's own labels. Inference only reads the models.
 struct Gates {
     Gate andGate{"AND", "Both inputs are 1.", andTargets};
@@ -36,6 +50,9 @@ struct Gates {
 
     Row hiddenPair(const Row& input) const;
     double predictXor(const Row& input) const;
+    double predictXnor(const Row& input) const;
+    AdderResult halfAdder(double a, double b) const;
+    FullAdderResult fullAdder(double a, double b, double carryIn) const;
 };
 
 struct XorExperiment {
@@ -45,12 +62,23 @@ struct XorExperiment {
 
     explicit XorExperiment(const Gates& gates);
 };
+
 struct PocketExperiment {
     Perceptron standard{2, learningRate};
     Perceptron pocket{2, learningRate};
 
     PocketExperiment();
 };
+
+struct BooleanTrial {
+    const char* name;
+    Row targets;
+    Row predictions;
+    Row connected;
+};
+
+inline constexpr std::size_t booleanFunctionCount = 16;
+BooleanTrial runBooleanTrial(std::size_t mask, const Gates& gates);
 } // namespace logic
 
 #endif

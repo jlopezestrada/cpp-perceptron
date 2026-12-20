@@ -32,7 +32,7 @@ cmake --build build --config Release
 ctest --test-dir build -C Release --output-on-failure
 ```
 
-## Five experiments
+## Experiments
 
 Run the executable with one option at a time. For example, `./build/cpp-perceptron --trace` prints the AND training sequence.
 
@@ -43,6 +43,9 @@ Run the executable with one option at a time. For example, `./build/cpp-perceptr
 | `--pocket` | Reorder the XOR samples and keep the best weights seen during training. A 3/4 solution disappears before the epoch ends. |
 | `--graphs` | Inspect each gate, then compare the A/B plane with the OR/NAND plane. `!` marks an error. `*` marks a cell with multiple observations. |
 | `--svg` | Write just the comparison SVG to standard output. |
+| `--survey` | Train a fresh model on each of the 16 two-input truth tables. Compare XOR and XNOR with their connected solutions. |
+| `--half-adder` | Add two bits and check the sum and carry for every pair. |
+| `--full-adder` | Pass a carry-in to a second half adder and trace a worked example. |
 | `--help` | List the available options. |
 
 ### Follow one update
@@ -65,6 +68,14 @@ The next sample is `00`. Its score is now 0.001 because of the bias. Only the bi
 3. **Fitted** freezes OR and NAND and trains a fresh output neuron on the four hidden pairs and XOR targets. Both connected versions get 4/4.
 
 We supply the hidden gate labels and choose the connections. The experiment demonstrates how features change separability. It does not use backpropagation to discover hidden features from XOR labels alone.
+
+### Add bits with the same gates
+
+With two binary inputs, the truth table has four rows. Each row has two possible targets, so there are 16 functions to try. Run `--survey` to see which 14 a single perceptron learns. The same hidden OR and NAND features solve both exceptions. The final gate is AND for XOR and NAND for XNOR.
+
+Run `--half-adder` and find `A=1, B=1`. The connected XOR predicts the sum bit **0**. An AND neuron sees the original inputs and predicts the carry **1**. Read the output as carry followed by sum, giving binary **10**.
+
+Run `--full-adder` with the worked example `A=1, B=0, carry-in=1`. The first half adder gives sum 1 and carry 0. The second adds the carry-in to that sum, giving sum 0 and carry 1. OR combines the two carries, giving binary **10** again. The same trained models handle all eight triples.
 
 ## Reproduce the figure
 
