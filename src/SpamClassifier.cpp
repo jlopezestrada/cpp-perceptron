@@ -222,8 +222,8 @@ Prediction classify(const Perceptron& model, std::string_view message) {
     }
     const auto signals = extract(text);
     const auto input = encode(signals);
-    const double score = model.decisionFunction(input);
-    Prediction result{model.predict(input) == 1, score, model.getBias(), {}};
+    const auto decision = model.evaluate(input);
+    Prediction result{decision.prediction == 1, decision.score, model.getBias(), {}};
     for (std::size_t i = 0; i < signals.size(); ++i) {
         if (signals[i].present) {
             result.active.push_back({signals[i].name, model.getWeights()[i]});

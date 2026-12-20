@@ -1,8 +1,11 @@
 #include "LogicGates.h"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <iostream>
+#include <limits>
+#include <set>
 #include <stdexcept>
 #include <string>
 
@@ -66,6 +69,97 @@ void checkBooleanSurvey() {
     }
 }
 
+void checkFeatureComparison() {
+    const logic::Gates gates;
+    const auto orBefore = gates.orGate.model;
+    const auto nandBefore = gates.nandGate.model;
+    const auto trials = logic::compareFeatures(gates);
+    for (std::size_t i = 0; i < trials.size(); ++i) {
+        const auto& trial = trials[i];
+        check(trial.targets == logic::runBooleanTrial(i, gates).targets, "Feature target order");
+        const bool sameMiddle = trial.targets[1] == trial.targets[2];
+        check(trial.raw == (i == 6 || i == 9 ? 0U : 24U), "Raw linear fits");
+        check(trial.hidden == (sameMiddle ? 24U : 0U), "OR/NAND cannot distinguish 01 and 10");
+        check(trial.withA == 24, "Direct A connection must solve every function");
+    }
+    check(gates.orGate.model.getWeights() == orBefore.getWeights() &&
+              gates.orGate.model.getBias() == orBefore.getBias() &&
+              gates.nandGate.model.getWeights() == nandBefore.getWeights() &&
+              gates.nandGate.model.getBias() == nandBefore.getBias(),
+          "Hidden models were retrained");
+}
+
+void checkOrderComparison() {
+    const auto trials = logic::compareOrders();
+    std::set<std::array<std::size_t, 4>> seen;
+    std::size_t improved = 0;
+    std::size_t restored = 0;
+    std::array<std::size_t, 3> passes{};
+    for (const auto& trial : trials) {
+        auto order = trial.order;
+        std::sort(order.begin(), order.end());
+        check(order == std::array<std::size_t, 4>{0, 1, 2, 3} && seen.insert(trial.order).second,
+              "Row permutation");
+        check(trial.standardCorrect == 2 && (trial.pocketCorrect == 2 || trial.pocketCorrect == 3),
+              "XOR order accuracy");
+        improved += trial.pocketCorrect == 3;
+        restored += trial.restored;
+        ++passes.at(trial.andEpochs - 5);
+    }
+    check(seen.size() == 24 && improved == 6 && restored == 18, "Order survey results");
+    check(passes == std::array<std::size_t, 3>{4, 16, 4}, "AND epoch histogram");
+}
+
+void checkInference() {
+    const logic::Gates gates;
+    std::vector<logic::GateDecision> events;
+    const auto record = [&](const logic::GateDecision& gate) { events.push_back(gate); };
+    for (const auto& row : logic::inputs) {
+        events.clear();
+        const auto result = gates.predictXor(row, record);
+        check(events.size() == 3 && events[0].gate == "OR" && events[1].gate == "NAND" &&
+                  events[2].gate == "AND",
+              "Wrong gate order");
+        check(events[0].inputs == row && events[1].inputs == row &&
+                  events[2].inputs == logic::Row{events[0].output, events[1].output},
+              "Wrong signal path");
+        for (const auto& event : events) {
+            const auto score = event.bias + event.weights.at(0) * event.inputs.at(0) +
+                               event.weights.at(1) * event.inputs.at(1);
+            check(event.score == score && event.output == (score > 0), "Gate calculation");
+        }
+        check(events.back().output == result && result == gates.predictXor(row), "Trace changed output");
+        if (row == logic::Row{1, 1}) {
+            check(events[1].score == 0 && events[2].score == 0, "Two exact zeros for 11");
+        }
+    }
+    events.clear();
+    const auto sum = gates.fullAdder(1, 0, 1, record);
+    check(events.size() == 9 && events.back().output == sum.carryOut, "Missing full adder stage");
+}
+
+template <class Action> void reject(Action action) {
+    try {
+        action();
+    } catch (const std::invalid_argument&) {
+        return;
+    }
+    throw std::runtime_error("Expected a nonbinary circuit input to fail");
+}
+
+void checkBits() {
+    const logic::Gates gates;
+    for (double bit : {-1.0, 0.5, 2.0, std::numeric_limits<double>::quiet_NaN(),
+                       std::numeric_limits<double>::infinity()}) {
+        reject([&] { gates.halfAdder(bit, 0); });
+        reject([&] { gates.fullAdder(1, bit, 0); });
+        reject([&] { gates.fullAdder(1, 1, bit); });
+        reject([&] { gates.predictXor({bit, 0}); });
+        reject([&] { gates.predictXnor({0, bit}); });
+    }
+    check(gates.orGate.model.predict({0.5, 0}) == 1, "General models accept real features");
+}
+
 void checkAdders() {
     const logic::Gates gates;
     const auto binary = [](double x) { return x == 0 || x == 1; };
@@ -101,6 +195,10 @@ int main() {
         checkXor();
         checkBooleanSurvey();
         checkAdders();
+        checkBits();
+        checkFeatureComparison();
+        checkOrderComparison();
+        checkInference();
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';
         return 1;

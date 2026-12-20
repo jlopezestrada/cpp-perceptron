@@ -197,15 +197,26 @@ void DecisionBoundaryVisualizer::renderXorSvg(const DecisionPlot& original, cons
                                               std::ostream& output) const {
     validate(original);
     validate(hidden);
-    if (original.labels != hidden.labels) {
+    if (original.labels.size() != 4 || original.labels != hidden.labels) {
         throw std::invalid_argument("the two XOR plots must refer to the same observations");
     }
-    for (const auto& row : original.samples) {
+    // The circuit and captions below describe a specific OR/NAND transformation.
+    std::array<bool, 4> seen{};
+    for (std::size_t i = 0; i < original.samples.size(); ++i) {
+        const auto& row = original.samples[i];
         for (double bit : row) {
             if (bit != 0 && bit != 1) {
                 throw std::invalid_argument("XOR input captions require binary values");
             }
         }
+        const bool a = row[0] == 1;
+        const bool b = row[1] == 1;
+        const auto index = static_cast<std::size_t>(2 * row[0] + row[1]);
+        if (seen[index] || original.labels[i] != (a != b) || hidden.samples[i][0] != (a || b) ||
+            hidden.samples[i][1] != !(a && b)) {
+            throw std::invalid_argument("Expected each XOR input once with matching OR and NAND features");
+        }
+        seen[index] = true;
     }
     std::ostringstream svg;
     startSvg(svg, true);

@@ -37,11 +37,18 @@ std::size_t readCount(std::istream& input) {
 }
 
 double readNumber(std::istream& input, const char* field) {
-    std::istringstream number(token(input, field));
+    const auto text = token(input, field);
+    std::istringstream number(text);
     number.imbue(std::locale::classic());
     double value = 0;
     if (!(number >> value) || !number.eof() || !std::isfinite(value)) {
         throw std::runtime_error(std::string("Expected a finite model value for ") + field);
+    }
+    // Some standard libraries silently parse a tiny nonzero decimal as zero.
+    // Look only at the significand so values such as 0e-100 stay valid.
+    const auto significant = text.find_first_of("123456789");
+    if (value == 0 && significant < text.find_first_of("eE")) {
+        throw std::runtime_error(std::string("Model value underflows to zero for ") + field);
     }
     return value;
 }

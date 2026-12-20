@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <iomanip>
 #include <iostream>
+#include <limits>
 #include <locale>
 #include <sstream>
 #include <stdexcept>
@@ -82,6 +83,11 @@ void roundTripStream() {
 
 void rejectInvalidFiles() {
     const std::string prefix = "cpp-perceptron 1 features 2 learning_rate 0.1 bias 0 weights ";
+    std::istringstream tiny(prefix + "4.9406564584124654e-324 0e-200");
+    const auto smallest = Perceptron::load(tiny);
+    check(smallest.getWeights()[0] == std::numeric_limits<double>::denorm_min() &&
+              smallest.getWeights()[1] == 0 && smallest.predict({1, 0}) == 1,
+          "tiny positive weight lost");
     const std::vector<std::string> invalid{
         "",
         "unknown 1",
@@ -102,6 +108,9 @@ void rejectInvalidFiles() {
         prefix + "0 1junk",
         prefix + "nan 0",
         prefix + "1e9999 0",
+        prefix + "1e-9999 0",
+        prefix + "0 -1e-9999",
+        "cpp-perceptron 1 features 1 learning_rate 1 bias 1e-9999 weights 1",
         prefix + "1 -inf"};
     for (const auto& contents : invalid) {
         std::istringstream input(contents);

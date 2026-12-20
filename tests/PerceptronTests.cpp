@@ -216,6 +216,10 @@ void reportsConvergenceAndTracesUpdates() {
     expect(result.mistakesPerEpoch == baseline.mistakesPerEpoch &&
                traced.getWeights() == plain.getWeights() && traced.getBias() == plain.getBias(),
            "tracing must preserve training");
+    const auto& finish = result.finish;
+    expect(finish.epoch == 6 && finish.sample == 4 && finish.errors == 0 && !finish.restored &&
+               finish.weights == traced.getWeights() && finish.bias == traced.getBias(),
+           "standard finish");
     expect(steps.size() == result.epochsRun() * inputs.size(), "trace must stop on convergence");
     const auto& positive = steps.at(3);
     expect(positive.epoch == 1 && positive.sample == 4 && positive.input == inputs[3] &&
@@ -243,7 +247,9 @@ void reportsConvergenceAndTracesUpdates() {
 void pocketKeepsEarliestBestState() {
     const auto& inputs = binaryLogicInputs();
     Perceptron tied(2, 0.001);
-    tied.train(inputs, {0, 1, 1, 0}, 25, TrainingMode::Pocket);
+    const auto initial = tied.train(inputs, {0, 1, 1, 0}, 25, TrainingMode::Pocket).finish;
+    expect(initial.epoch == 0 && initial.sample == 0 && initial.errors == 2 && initial.restored,
+           "Pocket should identify the initial state on a tie");
     expect(tied.getWeights() == std::vector<double>{0, 0} && tied.getBias() == 0,
            "keep initial state on a tie");
 
@@ -252,7 +258,26 @@ void pocketKeepsEarliestBestState() {
     Perceptron standard(2, 0.001);
     Perceptron pocket(2, 0.001);
     standard.train(ordered, targets, 25);
-    const auto result = pocket.train(ordered, targets, 25, TrainingMode::Pocket);
+    std::vector<TrainingStep> steps;
+    const auto result = pocket.train(ordered, targets, 25, TrainingMode::Pocket,
+                                     [&](const TrainingStep& step) { steps.push_back(step); });
+    const auto& finish = result.finish;
+    expect(steps.size() == 100 && steps.back().weightsAfter == standard.getWeights() &&
+               steps.back().biasAfter == standard.getBias(),
+           "observer must end on the last online step");
+    expect(finish.epoch == 2 && finish.sample == 3 && finish.restored && finish.errors == 1,
+           "incorrect Pocket selection");
+    expect(finish.weights == steps.at(6).weightsAfter && finish.bias == steps.at(6).biasAfter &&
+               finish.weights == pocket.getWeights() && finish.bias == pocket.getBias(),
+           "Pocket replay finish");
+    for (const auto& row : ordered) {
+        double score = finish.bias;
+        for (std::size_t i = 0; i < row.size(); ++i) {
+            score += finish.weights[i] * row[i];
+        }
+        expect(score == pocket.decisionFunction(row) && (score > 0) == pocket.predict(row),
+               "replay and returned Pocket model disagree");
+    }
     std::size_t finalErrors = 0;
     std::size_t bestErrors = 0;
     for (std::size_t i = 0; i < targets.size(); ++i) {
@@ -265,6 +290,7 @@ void pocketKeepsEarliestBestState() {
     Perceptron orGate(2, 0.001);
     const std::vector<double> labels{0, 1, 1, 1};
     const auto learned = orGate.train(inputs, labels, 25, TrainingMode::Pocket);
+    expect(!learned.finish.restored && learned.finish.errors == 0, "Pocket already at the best state");
     expect(learned.converged() && learned.epochsRun() == 4, "Pocket should converge on OR");
     for (std::size_t i = 0; i < labels.size(); ++i) {
         expect(orGate.predict(inputs[i]) == labels[i], "Pocket lost the OR solution");
@@ -483,6 +509,22 @@ void rendersDeterministicSvg() {
     expectInvalidArgument(
         [&] { DecisionBoundaryVisualizer({1, 1, 0, 1, 5, 3}).renderSvg({model, inputs, targets}, first); },
         "SVG invalid bounds");
+    const std::vector<std::vector<double>> hidden{{0, 1}, {1, 1}, {1, 1}, {1, 0}};
+    const DecisionPlot original{model, inputs, targets};
+    std::ostringstream invalid;
+    expectInvalidArgument([&] { plot.renderXorSvg(original, original, invalid); }, "wrong hidden mapping");
+    expectInvalidArgument(
+        [&] { plot.renderXorSvg({model, inputs, {0, 1, 1, 1}}, {model, hidden, {0, 1, 1, 1}}, invalid); },
+        "wrong XOR labels");
+    expectInvalidArgument(
+        [&] {
+            plot.renderXorSvg({model, {{0, 0}, {0, 1}, {0, 1}, {1, 1}}, targets}, {model, hidden, targets},
+                              invalid);
+        },
+        "duplicate XOR input");
+    expectInvalidArgument([&] { plot.renderXorSvg({model, {{0, 0}}, {0}}, {model, {{0, 1}}, {0}}, invalid); },
+                          "partial XOR table");
+    expect(invalid.str().empty(), "invalid XOR panels emitted a misleading diagram");
     expectInvalidArgument([&] { plot.renderSvg({model, inputs, {0, 1}}, first); }, "SVG label count");
 }
 } // namespace

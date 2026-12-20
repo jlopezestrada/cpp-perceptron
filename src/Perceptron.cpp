@@ -109,6 +109,8 @@ TrainingResult Perceptron::train(const std::vector<std::vector<double>>& inputs,
                         bestWeights = candidate;
                         bestBias = newBias;
                         bestErrors = errors;
+                        result.finish.epoch = static_cast<std::size_t>(epoch) + 1;
+                        result.finish.sample = i + 1;
                     }
                 }
                 weights.swap(candidate);
@@ -124,10 +126,20 @@ TrainingResult Perceptron::train(const std::vector<std::vector<double>>& inputs,
             break;
         }
     }
+    // A Pocket run may finish on a different state from the last online step.
+    auto& finish = result.finish;
     if (pocket) {
+        finish.restored = weights != bestWeights || bias != bestBias;
         weights = std::move(bestWeights);
         bias = bestBias;
+        finish.errors = bestErrors;
+    } else {
+        finish.epoch = result.epochsRun();
+        finish.sample = inputs.size();
+        finish.errors = result.converged() ? 0 : countErrors(weights, bias);
     }
+    finish.weights = weights;
+    finish.bias = bias;
     return result;
 }
 
@@ -136,8 +148,13 @@ double Perceptron::decisionFunction(const std::vector<double>& input) const {
     return scoreValidated(weights, bias, input);
 }
 
+Decision Perceptron::evaluate(const std::vector<double>& input) const {
+    const double score = decisionFunction(input);
+    return {score, activate(score)};
+}
+
 double Perceptron::predict(const std::vector<double>& input) const {
-    return activate(decisionFunction(input));
+    return evaluate(input).prediction;
 }
 
 void Perceptron::validateInput(const std::vector<double>& input) const {

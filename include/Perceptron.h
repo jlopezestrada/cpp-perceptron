@@ -9,8 +9,25 @@
 
 enum class TrainingMode { Standard, Pocket };
 
+struct Decision {
+    double score;
+    double prediction;
+};
+
+// Apply this snapshot after the last sample event when replaying a run.
+// Positions are one-based. (0, 0) means Pocket selected the initial state.
+struct TrainingFinish {
+    std::vector<double> weights;
+    double bias = 0;
+    std::size_t errors = 0;
+    std::size_t epoch = 0;
+    std::size_t sample = 0;
+    bool restored = false;
+};
+
 struct TrainingResult {
     std::vector<std::size_t> mistakesPerEpoch;
+    TrainingFinish finish;
 
     std::size_t epochsRun() const;
     std::size_t updates() const;
@@ -43,6 +60,7 @@ public:
                          int epochs, TrainingMode mode = TrainingMode::Standard,
                          const StepObserver& observer = {});
     double decisionFunction(const std::vector<double>& input) const;
+    Decision evaluate(const std::vector<double>& input) const;
     double predict(const std::vector<double>& input) const;
     const std::vector<double>& getWeights() const;
     double getBias() const;
